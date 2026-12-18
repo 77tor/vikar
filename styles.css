@@ -215,3 +215,40 @@ tr.row-sommer { background: var(--row-sommer); font-weight: 600; }
   font-size: 12px;
   opacity: 0.9;
 }
+
+.vikar-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+.vikar-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: #eaf1f8;
+  border-bottom: 1px solid var(--border);
+}
+.vikar-card-header h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--dark-blue);
+}
+.vikar-card-meta {
+  font-size: 13px;
+  font-weight: 600;
+}
+.vikar-card table {
+  min-width: 780px;
+}
+
+@media print {
+  .topbar, .tabs, #btnPrintVikarer, .btn-icon {
+    display: none !important;
+  }
+  body { background: #ffffff; }
+  main { padding: 0; }
+  .vikar-card { break-inside: avoid; border: 1px solid #999; }
+}

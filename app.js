@@ -369,9 +369,11 @@ function renderKalender() {
         saveEntries(); renderAll();
       });
 
-      const delBtn = tr.querySelector(".btn-del");
+const delBtn = tr.querySelector(".btn-del");
       if (delBtn) {
         delBtn.addEventListener("click", () => {
+          const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
+          if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
           entries = entries.filter(x => x.id !== entry.id);
           saveEntries(); renderAll();
         });
@@ -393,19 +395,96 @@ function buildSelect(options, selected, field) {
 }
 
 function renderOversikt() {
+  // 1. Oppsummering per ansatt
   const ab = document.getElementById("oversiktAnsatteBody");
   ab.innerHTML = ansatte.map(a => {
     const list = entries.filter(e => e.ansatt === a.navn);
     const hrs = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
-    return `<tr><td>${a.navn}</td><td>${a.stilling}</td><td>${a.trinn}</td><td class="num">${list.length}</td><td class="num">${fmtNum(hrs)}</td></tr>`;
+    return `<tr><td>${a.navn}</td><td>${a.stilling}</td><td>${a.trinn || ""}</td><td class="num">${list.length}</td><td class="num">${fmtNum(hrs)}</td></tr>`;
   }).join("");
 
-  const vb = document.getElementById("oversiktVikarerBody");
-  vb.innerHTML = vikarer.map(v => {
-    const list = entries.filter(e => e.vikar === v.navn);
-    const hrs = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
-    return `<tr><td>${v.navn}</td><td class="num">${list.length}</td><td class="num">${fmtNum(hrs)}</td></tr>`;
-  }).join("");
+  // 2. Full vikaroversikt for overføring til Visma Timeplan
+  const container = document.getElementById("oversiktVikarerContainer");
+  container.innerHTML = "";
+
+  vikarer.forEach(v => {
+    const list = entries
+      .filter(e => e.vikar === v.navn)
+      .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+
+    const totalHours = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
+    const pendingCount = list.filter(e => e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt").length;
+
+    const card = document.createElement("div");
+    card.className = "vikar-card";
+
+    if (list.length === 0) {
+      card.innerHTML = `
+        <div class="vikar-card-header">
+          <h3>${v.navn}</h3>
+          <span class="vikar-card-meta">Ingen oppdrag i ${currentYear}</span>
+        </div>
+      `;
+      container.appendChild(card);
+      return;
+    }
+
+    card.innerHTML = `
+      <div class="vikar-card-header">
+        <h3>${v.navn}</h3>
+        <span class="vikar-card-meta">
+          ${list.length} oppdrag · Total: ${fmtNum(totalHours)} t
+          ${pendingCount > 0 ? `· <span class="text-red">${pendingCount} ikke ført i Timeplan</span>` : `· <span style="color:#1a7f37">Alt ført i Timeplan ✓</span>`}
+        </span>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>Dato</th>
+              <th>Fra kl</th>
+              <th>Til kl</th>
+              <th>Total (60-min)</th>
+              <th>Fraværende</th>
+              <th>Stilling / Trinn</th>
+              <th>Årsak</th>
+              <th>Notat</th>
+              <th>Lagt inn i Timeplan</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    `;
+
+    const tbody = card.querySelector("tbody");
+    list.forEach(entry => {
+      const { net } = calcHours(entry);
+      const tr = document.createElement("tr");
+      if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") {
+        tr.className = "row-done";
+      }
+      tr.innerHTML = `
+        <td class="center" style="white-space:nowrap">${formatDateNO(entry.dato)}</td>
+        <td class="center">${entry.fra || ""}</td>
+        <td class="center">${entry.til || ""}</td>
+        <td class="num"><strong>${fmtNum(net)}</strong></td>
+        <td>${entry.ansatt || ""}</td>
+        <td>${[entry.stilling, entry.trinn].filter(Boolean).join(" / ")}</td>
+        <td>${entry.aarsak || ""}</td>
+        <td>${entry.notat || ""}</td>
+        <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
+      `;
+      tr.querySelector('[data-field="timeplan"]').addEventListener("change", (ev) => {
+        entry.timeplan = ev.target.value;
+        saveEntries();
+        renderAll();
+      });
+      tbody.appendChild(tr);
+    });
+
+    container.appendChild(card);
+  });
 }
 
 function renderAnsatte() {
@@ -424,7 +503,11 @@ function renderAnsatte() {
     tr.querySelector('[data-field="stilling"]').addEventListener("change", e => { a.stilling = e.target.value; saveLists(); });
     tr.querySelector('[data-k="trinn"]').addEventListener("change", e => { a.trinn = e.target.value; saveLists(); });
     tr.querySelector('[data-k="info"]').addEventListener("change", e => { a.info = e.target.value; saveLists(); });
-    tr.querySelector(".btn-icon").addEventListener("click", () => { ansatte = ansatte.filter(x => x.id !== a.id); saveLists(); renderAll(); });
+    tr.querySelector(".btn-icon").addEventListener("click", () => {
+      if (!confirm(`Er du sikker på at du vil slette ansatt «${a.navn}»?`)) return;
+      ansatte = ansatte.filter(x => x.id !== a.id);
+      saveLists(); renderAll();
+    });
     tbody.appendChild(tr);
   });
 }
@@ -441,7 +524,11 @@ function renderVikarer() {
     `;
     tr.querySelector('[data-k="navn"]').addEventListener("change", e => { v.navn = e.target.value; saveLists(); renderAll(); });
     tr.querySelector('[data-k="info"]').addEventListener("change", e => { v.info = e.target.value; saveLists(); });
-    tr.querySelector(".btn-icon").addEventListener("click", () => { vikarer = vikarer.filter(x => x.id !== v.id); saveLists(); renderAll(); });
+    tr.querySelector(".btn-icon").addEventListener("click", () => {
+      if (!confirm(`Er du sikker på at du vil slette vikar «${v.navn}»?`)) return;
+      vikarer = vikarer.filter(x => x.id !== v.id);
+      saveLists(); renderAll();
+    });
     tbody.appendChild(tr);
   });
 }
@@ -480,6 +567,10 @@ document.getElementById("btnAddEntry").addEventListener("click", () => {
     aarsak: "", status: "Trenger vikar", vikar: "", timeplan: "", notat: ""
   });
   saveEntries(); renderAll();
+});
+
+document.getElementById("btnPrintVikarer").addEventListener("click", () => {
+  window.print();
 });
 
 initStorage();

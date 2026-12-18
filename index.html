@@ -81,9 +81,11 @@
       </div>
     </section>
 
-    <!-- FANE: OVERSIKT -->
+<!-- FANE: OVERSIKT -->
     <section id="tab-oversikt" class="tab-content">
-      <h2>Oppsummering per ansatt</h2>
+      <div class="panel-header">
+        <h2>Oppsummering per ansatt</h2>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -99,19 +101,11 @@
         </table>
       </div>
 
-      <h2 style="margin-top: 24px;">Oppsummering per vikar</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Vikar / Lønnskode</th>
-              <th>Antall oppdrag</th>
-              <th>Total timer (60-min)</th>
-            </tr>
-          </thead>
-          <tbody id="oversiktVikarerBody"></tbody>
-        </table>
+      <div class="panel-header" style="margin-top: 28px;">
+        <h2>Full vikaroversikt (for overføring til Visma Timeplan)</h2>
+        <button id="btnPrintVikarer" class="btn">🖨 Skriv ut / PDF</button>
       </div>
+      <div id="oversiktVikarerContainer"></div>
     </section>
 
     <!-- FANE: ANSATTE -->
