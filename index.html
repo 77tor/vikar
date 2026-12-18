@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fravær og Vikar</title>
   <link rel="stylesheet" href="styles.css" />
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <!-- INNLOGGINGSSKJERM -->
@@ -17,36 +18,63 @@
     </div>
   </div>
 
-  <header class="topbar">
+<header class="topbar">
     <div class="topbar-left">
       <h1>FRAVÆR OG VIKAR <span id="headerYear">2027</span></h1>
       <p id="statusBadge" class="badge">Lokal lagring (localStorage)</p>
     </div>
     <div class="topbar-right">
-      <label class="year-select-label">
-        År:
-        <select id="yearSelect">
-          <option value="2026">2026</option>
-          <option value="2027" selected>2027</option>
-          <option value="2028">2028</option>
-          <option value="2029">2029</option>
-        </select>
-      </label>
-      <button id="btnAddEntry" class="btn btn-primary">+ Ny oppføring</button>
-      <span id="userEmail" class="user-email"></span>
-      <button id="btnLogout" class="btn" style="display:none;">Logg ut</button>
+      <div class="menu-wrap">
+        <button id="btnMenuToggle" class="btn-hamburger" aria-label="Åpne meny" title="Meny">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <div id="dropdownMenu" class="dropdown-menu hidden">
+          <div class="menu-section">
+            <label class="menu-year-label">
+              År:
+              <select id="yearSelect">
+                <option value="2026">2026</option>
+                <option value="2027" selected>2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+              </select>
+            </label>
+          </div>
+
+          <hr class="menu-divider" />
+
+          <button id="btnAddEntry" class="menu-item menu-item-primary">＋ Ny oppføring</button>
+          <button id="btnOpenPrint" class="menu-item">🖨 Skriv ut</button>
+
+          <hr class="menu-divider" />
+
+          <button id="btnExportJson" class="menu-item">Last ned JSON</button>
+          <button id="btnExportExcel" class="menu-item">Last ned Excel</button>
+
+          <hr class="menu-divider" />
+
+          <div class="menu-user">
+            <span id="userEmail" class="menu-email"></span>
+            <button id="btnLogout" class="menu-item menu-item-danger" style="display:none;">Logg ut</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <nav class="tabs">
+<nav class="tabs">
     <button class="tab active" data-tab="kalender">Kalender</button>
-    <button class="tab" data-tab="oversikt">Oversikt</button>
+    <button class="tab" data-tab="oversikt">Timeliste</button>
+    <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
     <button class="tab" data-tab="vikarer">Vikarer</button>
   </nav>
 
   <main>
-    <!-- FANE: KALENDER -->
+<!-- FANE: KALENDER -->
     <section id="tab-kalender" class="tab-content active">
       <div class="summary-bar">
         <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
@@ -58,6 +86,7 @@
         <table id="kalenderTable">
           <thead>
             <tr>
+              <th class="center" style="width:52px;"></th>
               <th>Uke</th>
               <th>Dato</th>
               <th>Dag</th>
@@ -73,7 +102,6 @@
               <th>Total (60-min)</th>
               <th>Lagt inn i Timeplan</th>
               <th>Notat</th>
-              <th></th>
             </tr>
           </thead>
           <tbody id="kalenderBody"></tbody>
@@ -81,31 +109,31 @@
       </div>
     </section>
 
-<!-- FANE: OVERSIKT -->
+<!-- FANE: TIMELISTE -->
     <section id="tab-oversikt" class="tab-content">
       <div class="panel-header">
-        <h2>Oppsummering per ansatt</h2>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Ansatt</th>
-              <th>Stilling</th>
-              <th>Trinn</th>
-              <th>Antall fravær</th>
-              <th>Total timer (60-min)</th>
-            </tr>
-          </thead>
-          <tbody id="oversiktAnsatteBody"></tbody>
-        </table>
-      </div>
-
-      <div class="panel-header" style="margin-top: 28px;">
-        <h2>Full vikaroversikt (for overføring til Visma Timeplan)</h2>
+        <h2>Timeliste per vikar (for overføring til Visma Timeplan)</h2>
         <button id="btnPrintVikarer" class="btn">🖨 Skriv ut / PDF</button>
       </div>
+
+      <!-- Faner bortover for hver vikar -->
+      <div id="vikarTabs" class="sub-tabs"></div>
+
+      <!-- Her vises valgt vikar (eller alle) -->
       <div id="oversiktVikarerContainer"></div>
+    </section>
+
+<!-- FANE: FRAVÆR -->
+    <section id="tab-oppsummering" class="tab-content">
+      <div class="panel-header">
+        <h2>Fravær per ansatt</h2>
+      </div>
+
+      <!-- Underfaner: Oppsummering + én fane per ansatt -->
+      <div id="ansattTabs" class="sub-tabs"></div>
+
+      <!-- Innhold for valgt fane -->
+      <div id="fravaerContainer"></div>
     </section>
 
     <!-- FANE: ANSATTE -->
@@ -150,6 +178,43 @@
       </div>
     </section>
   </main>
+
+<!-- Utskrifts-modal -->
+<div id="printModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Skriv ut fravær og vikar</h3>
+      <button id="btnClosePrint" class="btn-icon" title="Lukk">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="print-mode-switch">
+        <label><input type="radio" name="printMode" value="week" checked /> Velg uke</label>
+        <label><input type="radio" name="printMode" value="dates" /> Velg fra / til dato</label>
+      </div>
+
+      <div id="printWeekWrap" class="print-field-row">
+        <label for="printWeekSelect">Uke:</label>
+        <select id="printWeekSelect"></select>
+      </div>
+
+      <div id="printDatesWrap" class="print-field-row hidden">
+        <label for="printFromDate">Fra:</label>
+        <input type="date" id="printFromDate" />
+        <label for="printToDate">Til:</label>
+        <input type="date" id="printToDate" />
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button id="btnCancelPrint" class="btn-secondary">Avbryt</button>
+      <button id="btnDoPrint" class="btn-primary">Skriv ut / Lagre PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Skjult område som kun vises ved utskrift -->
+<div id="printArea" class="print-only"></div>
 
   <script type="module" src="app.js"></script>
 </body>

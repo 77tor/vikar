@@ -15,6 +15,8 @@ let ansatte = [];
 let vikarer = [];
 let entries = []; // Fraværsoppføringer for valgt år
 let db = null;
+let selectedVikarTab = null; // null = velger første vikar automatisk, "__ALL__" = viser alle
+let selectedAnsattTab = "__SUMMARY__"; // "__SUMMARY__" = Oppsummering & diagram, ellers ansattens navn
 
 const ALLOWED_EMAILS = [
   "77tor@ikrs.no",
@@ -239,9 +241,13 @@ function renderAll() {
   document.getElementById("sumYear").textContent = currentYear;
   renderKalender();
   renderOversikt();
+  renderFravaer();
   renderAnsatte();
   renderVikarer();
 }
+
+const weekOpenOverride = new Map(); // nøkkel: "2027-1", verdi: true/false
+let pendingFocus = null; // husker { dato, eIdx, fieldIndex } etter re-rendering
 
 function renderKalender() {
   const tbody = document.getElementById("kalenderBody");
@@ -252,141 +258,310 @@ function renderKalender() {
   let needCount = 0;
   let totalHours = 0;
 
+  // Dagens dato (lokal) som YYYY-MM-DD
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  // Grupper kalenderdager per uke (beholder rekkefølgen)
+  const weeks = [];
   calRows.forEach(cal => {
-    const dayEntries = entries.filter(e => e.dato === cal.dato);
-    const list = dayEntries.length > 0 ? dayEntries : [{ id: null, dato: cal.dato, isEmpty: true }];
+    const last = weeks[weeks.length - 1];
+    if (last && last.uke === cal.uke) {
+      last.days.push(cal);
+    } else {
+      weeks.push({ uke: cal.uke, days: [cal] });
+    }
+  });
 
-    list.forEach((entry) => {
-      const { raw, net } = calcHours(entry);
-      if (!entry.isEmpty && entry.ansatt) {
-        totalCount++;
-        if (entry.status === "Trenger vikar") needCount++;
-        if (net !== null) totalHours += net;
-      }
+  weeks.forEach((week, wIdx) => {
+    const firstDate = week.days[0].dato;
+    const lastDate = week.days[week.days.length - 1].dato;
+    const weekKey = `${currentYear}-${wIdx}-${week.uke}`;
 
-      const tr = document.createElement("tr");
-      if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") {
-        tr.className = "row-done";
-      } else if (entry.status === "Trenger vikar") {
-        tr.className = "row-need";
-      } else if (cal.specialClass) {
-        tr.className = cal.specialClass;
-      }
+    // Tell opp uken og sjekk om alle oppføringer er ferdige (grønne)
+    let weekEntriesCount = 0;
+    let weekHours = 0;
+    let allDone = true;
 
-      tr.innerHTML = `
-        <td class="center">${cal.uke}</td>
-        <td class="center" style="white-space:nowrap">${formatDateNO(cal.dato)}</td>
-        <td class="center">${cal.dag}</td>
-        <td>${buildSelect(ansatte.map(a => a.navn), entry.ansatt || "", "ansatt")}</td>
-        <td>${buildSelect(["Lærer", "Fagarbeider"], entry.stilling || "", "stilling")}</td>
-        <td><input type="text" class="f-fra" value="${entry.fra || ""}" placeholder="0830" /></td>
-        <td><input type="text" class="f-til" value="${entry.til || ""}" placeholder="1315" /></td>
-        <td><input type="text" class="f-trinn" value="${entry.trinn || ""}" placeholder="Trinn" /></td>
-        <td>${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}</td>
-        <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
-        <td>${buildSelect(vikarer.map(v => v.navn), entry.vikar || "", "vikar")}</td>
-        <td class="num">${fmtNum(raw)}</td>
-        <td class="num">${fmtNum(net)}</td>
-        <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
-        <td><input type="text" class="f-notat" value="${entry.notat || cal.specialNote || ""}" /></td>
-        <td class="center" style="white-space:nowrap">
-          <button class="btn-icon btn-dup" title="Legg til ny rad på samme dag">＋</button>
-          ${!entry.isEmpty ? '<button class="btn-icon btn-del" title="Slett denne raden">🗑</button>' : ""}
+    week.days.forEach(cal => {
+      const dayEntries = entries.filter(e => e.dato === cal.dato);
+      dayEntries.forEach(entry => {
+        const { net } = calcHours(entry);
+        if (entry.ansatt) {
+          totalCount++;
+          weekEntriesCount++;
+          if (entry.status === "Trenger vikar") needCount++;
+          if (net !== null) {
+            totalHours += net;
+            weekHours += net;
+          }
+          if (entry.timeplan !== "Ja" && entry.timeplan !== "Ikke aktuelt") {
+            allDone = false;
+          }
+        }
+      });
+    });
+
+    const isPastWeek = lastDate < todayStr;
+    const canAutoCollapse = isPastWeek && allDone;
+    const isCollapsed = weekOpenOverride.has(weekKey)
+      ? !weekOpenOverride.get(weekKey)
+      : canAutoCollapse;
+
+    // Hvis uken er minimert: vis bare én kompakt oppsummeringsrad
+    if (isCollapsed) {
+      const cTr = document.createElement("tr");
+      cTr.className = "week-collapsed-bar";
+      cTr.title = "Klikk for å utvide uken";
+      cTr.innerHTML = `
+        <td class="center">${week.uke}</td>
+        <td colspan="15">
+          <span class="week-toggle-icon">▸</span>
+          Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)})
+          · ${weekEntriesCount} oppdrag · ${fmtNum(weekHours)} t
+          · <span style="font-weight:400;">Ferdig ✓ (klikk for å åpne)</span>
         </td>
       `;
+      cTr.addEventListener("click", () => {
+        weekOpenOverride.set(weekKey, true);
+        renderKalender();
+      });
+      tbody.appendChild(cTr);
+      return;
+    }
 
-      // Håndter endringer
-      const ensureEntry = () => {
-        if (entry.isEmpty) {
-          const newE = {
+    // Hvis uken er ferdig men manuelt åpnet, vis en liten knapp øverst for å lukke den igjen
+    if (canAutoCollapse) {
+      const hTr = document.createElement("tr");
+      hTr.className = "week-collapsed-bar";
+      hTr.title = "Klikk for å minimere uken igjen";
+      hTr.innerHTML = `
+        <td class="center">${week.uke}</td>
+        <td colspan="15">
+          <span class="week-toggle-icon">▾</span>
+          Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)}) – klikk her for å minimere uken
+        </td>
+      `;
+      hTr.addEventListener("click", () => {
+        weekOpenOverride.set(weekKey, false);
+        renderKalender();
+      });
+      tbody.appendChild(hTr);
+    }
+
+    // Tegn alle dager og rader i uken
+    let isFirstRowOfWeek = true;
+
+week.days.forEach(cal => {
+      const dayEntries = entries.filter(e => e.dato === cal.dato);
+      const list = dayEntries.length > 0 ? dayEntries : [{ id: null, dato: cal.dato, isEmpty: true }];
+
+      list.forEach((entry, eIdx) => {
+        const { raw, net } = calcHours(entry);
+        const tr = document.createElement("tr");
+        tr.dataset.dato = cal.dato;
+        tr.dataset.eidx = eIdx;
+
+        // Gruppér rader på samme dato visuelt
+        if (eIdx === 0) {
+          tr.classList.add("day-start");
+        } else {
+          tr.classList.add("same-day-sub");
+        }
+
+        // Standard tidspunkt for dagen (mandag: 08:30–13:30, tirs–fre: 08:30–13:15)
+        const isMonday = (cal.dag || "").toLowerCase().startsWith("man");
+        const defaultFra = "08:30";
+        const defaultTil = isMonday ? "13:30" : "13:15";
+
+// Statusfarger
+        if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt" || entry.status === "Trenger ikke vikar") {
+          tr.classList.add("row-done");
+        } else if (entry.status === "Trenger vikar") {
+          tr.classList.add("row-need");
+        } else if (entry.status === "Usikker") {
+          tr.classList.add("row-unsure");
+        } else if (cal.specialClass) {
+          tr.classList.add(cal.specialClass);
+        }
+
+        // Skillelinje og annenhver ukefarge
+        if (isFirstRowOfWeek && wIdx > 0 && !canAutoCollapse) {
+          tr.classList.add("week-start");
+        }
+        isFirstRowOfWeek = false;
+        if (cal.uke % 2 === 0) {
+          tr.classList.add("week-alt");
+        }
+
+const trashSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+
+        tr.innerHTML = `
+          <td class="center row-actions" style="white-space:nowrap">
+            <button class="btn-icon btn-dup" title="Legg til ny rad på samme dag">＋</button>
+            ${!entry.isEmpty ? `<button class="btn-icon btn-del" title="Slett denne raden">${trashSvg}</button>` : ""}
+          </td>
+          <td class="center col-repeat">${cal.uke}</td>
+          <td class="center col-repeat" style="white-space:nowrap">${formatDateNO(cal.dato)}</td>
+          <td class="center col-repeat">${cal.dag}</td>
+          <td>${buildSelect(ansatte.map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb")), entry.ansatt || "", "ansatt")}</td>
+          <td>${buildSelect(["Lærer", "Fagarbeider", "Skoleadmin"], entry.stilling || "", "stilling")}</td>
+          <td class="center"><input type="text" class="f-fra" value="${entry.fra || ""}" placeholder="${defaultFra}" /></td>
+          <td class="center"><input type="text" class="f-til" value="${entry.til || ""}" placeholder="${defaultTil}" /></td>
+          <td class="center"><input type="text" class="f-trinn" value="${entry.trinn || ""}" placeholder="Trinn" /></td>
+          <td>${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}</td>
+          <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
+          <td>${buildSelect(vikarer.map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb")), entry.vikar || "", "vikar")}</td>
+          <td class="num">${fmtNum(raw)}</td>
+          <td class="num">${fmtNum(net)}</td>
+          <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
+          <td><input type="text" class="f-notat" value="${entry.notat || cal.specialNote || ""}" /></td>
+        `;
+
+        const ensureEntry = () => {
+          if (entry.isEmpty) {
+            const newE = {
+              id: crypto.randomUUID(), dato: cal.dato,
+              ansatt: "", stilling: "", fra: "", til: "", trinn: "",
+              aarsak: "", status: "", vikar: "", timeplan: "", notat: ""
+            };
+            entries.push(newE);
+            return newE;
+          }
+          return entry;
+        };
+
+        tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.ansatt = ev.target.value;
+          const found = ansatte.find(a => a.navn === e.ansatt);
+          if (found) {
+            e.stilling = found.stilling || e.stilling;
+            e.trinn = found.trinn || e.trinn;
+          }
+          saveEntries(); renderAll();
+        });
+
+        ["stilling", "aarsak", "status", "timeplan"].forEach(f => {
+          tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
+            const e = ensureEntry();
+            e[f] = ev.target.value;
+            saveEntries(); renderAll();
+          });
+        });
+
+        tr.querySelector('[data-field="vikar"]').addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.vikar = ev.target.value;
+          if (e.vikar) e.status = "Funnet vikar";
+          else if (e.status === "Funnet vikar") e.status = "Trenger vikar";
+          saveEntries(); renderAll();
+        });
+
+tr.querySelector(".f-fra").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.fra = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
+
+        tr.querySelector(".f-til").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.til = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
+
+        // Trykk Enter i Fra/Til for å godkjenne standard tidspunkt for dagen
+        const handleTimeEnter = (ev, field) => {
+          if (ev.key !== "Enter") return;
+          ev.preventDefault();
+          const e = ensureEntry();
+          const val = ev.target.value.trim();
+
+          if (val) {
+            e[field] = normalizeTime(val);
+          } else {
+            e[field] = field === "fra" ? defaultFra : defaultTil;
+          }
+
+          // Fyll også inn den andre ruten hvis den fortsatt er tom
+          if (!e.fra) e.fra = defaultFra;
+          if (!e.til) e.til = defaultTil;
+
+          saveEntries();
+          renderAll();
+        };
+
+        tr.querySelector(".f-fra").addEventListener("keydown", (ev) => handleTimeEnter(ev, "fra"));
+        tr.querySelector(".f-til").addEventListener("keydown", (ev) => handleTimeEnter(ev, "til"));
+
+        tr.querySelector(".f-trinn").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.trinn = ev.target.value;
+          saveEntries();
+        });
+
+        tr.querySelector(".f-notat").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.notat = ev.target.value;
+          saveEntries();
+        });
+
+        tr.querySelector(".btn-dup").addEventListener("click", () => {
+          entries.push({
             id: crypto.randomUUID(), dato: cal.dato,
             ansatt: "", stilling: "", fra: "", til: "", trinn: "",
             aarsak: "", status: "", vikar: "", timeplan: "", notat: ""
-          };
-          entries.push(newE);
-          return newE;
-        }
-        return entry;
-      };
-
-      tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.ansatt = ev.target.value;
-        const found = ansatte.find(a => a.navn === e.ansatt);
-        if (found) {
-          e.stilling = found.stilling || e.stilling;
-          e.trinn = found.trinn || e.trinn;
-        }
-        saveEntries(); renderAll();
-      });
-
-      ["stilling", "aarsak", "status", "timeplan"].forEach(f => {
-        tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
-          const e = ensureEntry();
-          e[f] = ev.target.value;
+          });
           saveEntries(); renderAll();
         });
-      });
 
-      tr.querySelector('[data-field="vikar"]').addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.vikar = ev.target.value;
-        if (e.vikar) e.status = "Funnet vikar";
-        else if (e.status === "Funnet vikar") e.status = "Trenger vikar";
-        saveEntries(); renderAll();
-      });
+        const delBtn = tr.querySelector(".btn-del");
+        if (delBtn) {
+          delBtn.addEventListener("click", () => {
+            const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
+            if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
+            entries = entries.filter(x => x.id !== entry.id);
+            saveEntries(); renderAll();
+          });
+        }
 
-      tr.querySelector(".f-fra").addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.fra = normalizeTime(ev.target.value);
-        saveEntries(); renderAll();
-      });
-
-      tr.querySelector(".f-til").addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.til = normalizeTime(ev.target.value);
-        saveEntries(); renderAll();
-      });
-
-      tr.querySelector(".f-trinn").addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.trinn = ev.target.value;
-        saveEntries();
-      });
-
-      tr.querySelector(".f-notat").addEventListener("change", (ev) => {
-        const e = ensureEntry();
-        e.notat = ev.target.value;
-        saveEntries();
-      });
-
-      tr.querySelector(".btn-dup").addEventListener("click", () => {
-        entries.push({
-          id: crypto.randomUUID(), dato: cal.dato,
-          ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-          aarsak: "", status: "", vikar: "", timeplan: "", notat: ""
+        // Husk hvilket felt du tabber til, slik at fokus beholdes etter renderAll()
+        const focusables = Array.from(tr.querySelectorAll("select, input"));
+        focusables.forEach((el, fIdx) => {
+          el.addEventListener("keydown", (ev) => {
+            if (ev.key !== "Tab") return;
+            const nextIdx = ev.shiftKey ? fIdx - 1 : fIdx + 1;
+            if (nextIdx >= 0 && nextIdx < focusables.length) {
+              pendingFocus = { dato: cal.dato, eIdx, fieldIndex: nextIdx };
+            }
+          });
         });
-        saveEntries(); renderAll();
+
+        tbody.appendChild(tr);
       });
-
-const delBtn = tr.querySelector(".btn-del");
-      if (delBtn) {
-        delBtn.addEventListener("click", () => {
-          const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
-          if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
-          entries = entries.filter(x => x.id !== entry.id);
-          saveEntries(); renderAll();
-        });
-      }
-
-      tbody.appendChild(tr);
     });
   });
 
   document.getElementById("sumCount").textContent = totalCount;
   document.getElementById("sumNeed").textContent = needCount;
   document.getElementById("sumHours").textContent = fmtNum(totalHours);
+
+// Gjenopprett fokus hvis brukeren trykket Tab rett før re-rendering
+  if (pendingFocus) {
+    const { dato, eIdx, fieldIndex } = pendingFocus;
+    pendingFocus = null;
+    const targetTr = tbody.querySelector(`tr[data-dato="${dato}"][data-eidx="${eIdx}"]`);
+    if (targetTr) {
+      const fields = targetTr.querySelectorAll("select, input");
+      if (fields[fieldIndex]) {
+        fields[fieldIndex].focus();
+      }
+    }
+  }
 }
+
+
+
 
 function buildSelect(options, selected, field) {
   const opts = ['<option value=""></option>']
@@ -395,19 +570,51 @@ function buildSelect(options, selected, field) {
 }
 
 function renderOversikt() {
-  // 1. Oppsummering per ansatt
-  const ab = document.getElementById("oversiktAnsatteBody");
-  ab.innerHTML = ansatte.map(a => {
-    const list = entries.filter(e => e.ansatt === a.navn);
-    const hrs = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
-    return `<tr><td>${a.navn}</td><td>${a.stilling}</td><td>${a.trinn || ""}</td><td class="num">${list.length}</td><td class="num">${fmtNum(hrs)}</td></tr>`;
-  }).join("");
 
-  // 2. Full vikaroversikt med låste del-summer (perioder)
+  // 2. Vikar-faner bortover
+  const vikarTabsEl = document.getElementById("vikarTabs");
+  vikarTabsEl.innerHTML = "";
+
+  // Velg første vikar som standard første gang (eller hvis valgt vikar ble slettet)
+  if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && !vikarer.some(v => v.navn === selectedVikarTab))) {
+    selectedVikarTab = vikarer.length > 0 ? vikarer[0].navn : "__ALL__";
+  }
+
+const sortedVikarer = [...vikarer].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+  sortedVikarer.forEach(v => {
+    const pendingCount = entries.filter(
+      e => e.vikar === v.navn && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt"
+    ).length;
+
+    const btn = document.createElement("button");
+    btn.className = "sub-tab" + (selectedVikarTab === v.navn ? " active" : "");
+    btn.innerHTML = `${v.navn}${pendingCount > 0 ? `<span class="sub-tab-badge" title="Ikke ført i Timeplan">${pendingCount}</span>` : ""}`;
+    btn.addEventListener("click", () => {
+      selectedVikarTab = v.navn;
+      renderOversikt();
+    });
+    vikarTabsEl.appendChild(btn);
+  });
+
+  // Legg til en "Alle"-fane bakerst (kjekt for utskrift)
+  const allBtn = document.createElement("button");
+  allBtn.className = "sub-tab" + (selectedVikarTab === "__ALL__" ? " active" : "");
+  allBtn.textContent = "Alle vikarer";
+  allBtn.addEventListener("click", () => {
+    selectedVikarTab = "__ALL__";
+    renderOversikt();
+  });
+  vikarTabsEl.appendChild(allBtn);
+
+// 3. Vis timeliste for valgt vikar (eller alle)
   const container = document.getElementById("oversiktVikarerContainer");
   container.innerHTML = "";
 
-  vikarer.forEach(v => {
+  const vikarerToShow = selectedVikarTab === "__ALL__"
+    ? sortedVikarer
+    : vikarer.filter(v => v.navn === selectedVikarTab);
+
+  vikarerToShow.forEach(v => {
     const allList = entries.filter(e => e.vikar === v.navn);
     const totalHours = allList.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
     const pendingCount = allList.filter(e => e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt").length;
@@ -426,7 +633,6 @@ function renderOversikt() {
       return;
     }
 
-    // Del opp i låste perioder (batch 1, 2, 3...) og nye/usummerte rader (batch = null/undefined)
     const batchNums = [...new Set(allList.filter(e => e.batch).map(e => e.batch))].sort((a, b) => a - b);
     const maxBatch = batchNums.length > 0 ? Math.max(...batchNums) : 0;
     const unbatched = allList
@@ -464,7 +670,6 @@ function renderOversikt() {
 
     const tbody = card.querySelector("tbody");
 
-    // Hjelper for å lage én vanlig oppdragsrad
     const appendEntryRow = (entry, isNewAfterBatch) => {
       const { net } = calcHours(entry);
       const tr = document.createElement("tr");
@@ -500,7 +705,7 @@ function renderOversikt() {
       tbody.appendChild(tr);
     };
 
-    // A) Tegn alle låste perioder (del-summer) først
+    // A) Låste perioder (del-summer)
     batchNums.forEach(bNum => {
       const bList = allList
         .filter(e => e.batch === bNum)
@@ -533,7 +738,7 @@ function renderOversikt() {
       tbody.appendChild(subTr);
     });
 
-    // B) Tegn alle nye / usummerte oppdrag UNDER forrige del-sum
+    // B) Nye / usummerte oppdrag
     if (unbatched.length > 0) {
       const unbatchedHours = unbatched.reduce((s, e) => s + (calcHours(e).net || 0), 0);
       unbatched.forEach(entry => appendEntryRow(entry, batchNums.length > 0));
@@ -561,14 +766,172 @@ function renderOversikt() {
   });
 }
 
+
+function renderFravaer() {
+  const tabsEl = document.getElementById("ansattTabs");
+  const container = document.getElementById("fravaerContainer");
+  if (!tabsEl || !container) return;
+const sortedAnsatte = [...ansatte].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+
+  tabsEl.innerHTML = "";
+
+  // Hvis valgt ansatt er slettet, gå tilbake til Oppsummering
+  if (selectedAnsattTab !== "__SUMMARY__" && !ansatte.some(a => a.navn === selectedAnsattTab)) {
+    selectedAnsattTab = "__SUMMARY__";
+  }
+
+  // Underfane 1: Oppsummering (forenklet tabell + søylediagram)
+  const sumBtn = document.createElement("button");
+  sumBtn.className = "sub-tab" + (selectedAnsattTab === "__SUMMARY__" ? " active" : "");
+  sumBtn.textContent = "📊 Oppsummering";
+  sumBtn.addEventListener("click", () => {
+    selectedAnsattTab = "__SUMMARY__";
+    renderFravaer();
+  });
+  tabsEl.appendChild(sumBtn);
+
+  // Underfaner for hver ansatt (viser lite tall hvis de har fravær)
+  sortedAnsatte.forEach(a => {
+    const count = entries.filter(e => e.ansatt === a.navn).length;
+    const btn = document.createElement("button");
+    btn.className = "sub-tab" + (selectedAnsattTab === a.navn ? " active" : "");
+    btn.innerHTML = `${a.navn}${count > 0 ? `<span class="sub-tab-badge" style="background:#1f4e78;">${count}</span>` : ""}`;
+    btn.addEventListener("click", () => {
+      selectedAnsattTab = a.navn;
+      renderFravaer();
+    });
+    tabsEl.appendChild(btn);
+  });
+
+  // ===== VISNING A: OPPSUMMERING & SØYLEDIAGRAM =====
+  if (selectedAnsattTab === "__SUMMARY__") {
+    const stats = sortedAnsatte.map(a => {
+      const list = entries.filter(e => e.ansatt === a.navn);
+      const hrs = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
+      return { navn: a.navn, stilling: a.stilling, trinn: a.trinn || "", antall: list.length, timer: hrs };
+    });
+
+    const maxTimer = Math.max(...stats.map(s => s.timer), 1);
+    const medFravaer = stats
+      .filter(s => s.antall > 0 || s.timer > 0)
+      .sort((a, b) => b.timer - a.timer || b.antall - a.antall);
+
+    const chartHtml = medFravaer.length === 0
+      ? `<p style="margin:0;color:#57606a;">Ingen registrert fravær i ${currentYear} ennå.</p>`
+      : `<div class="bar-chart">
+          ${medFravaer.map(s => {
+            const pct = Math.max((s.timer / maxTimer) * 100, s.antall > 0 ? 2 : 0);
+            return `
+              <div class="bar-row">
+                <div class="bar-label" title="${s.navn}">${s.navn}</div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                <div class="bar-value">${fmtNum(s.timer)} t (${s.antall})</div>
+              </div>`;
+          }).join("")}
+        </div>`;
+
+    container.innerHTML = `
+      <div class="chart-card">
+        <h3>Fravær i ${currentYear} – timer per ansatt (sortert høyest til lavest)</h3>
+        ${chartHtml}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ansatt</th>
+              <th>Stilling</th>
+              <th>Trinn</th>
+              <th class="num">Antall fravær</th>
+              <th class="num">Total timer (60-min)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${stats.map(s => `
+              <tr>
+                <td><strong>${s.navn}</strong></td>
+                <td>${s.stilling}</td>
+                <td>${s.trinn}</td>
+                <td class="num">${s.antall}</td>
+                <td class="num">${fmtNum(s.timer)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  // ===== VISNING B: ENKELTANSATT =====
+  const person = ansatte.find(a => a.navn === selectedAnsattTab);
+  const list = entries
+    .filter(e => e.ansatt === person.navn)
+    .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+  const totalHours = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
+
+  if (list.length === 0) {
+    container.innerHTML = `
+      <div class="vikar-card">
+        <div class="vikar-card-header">
+          <h3>${person.navn} <span style="font-weight:400;font-size:13px;color:#57606a;">(${[person.stilling, person.trinn].filter(Boolean).join(" / ")})</span></h3>
+          <span class="vikar-card-meta">Ingen fravær i ${currentYear}</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="vikar-card">
+      <div class="vikar-card-header">
+        <h3>${person.navn} <span style="font-weight:400;font-size:13px;color:#57606a;">(${[person.stilling, person.trinn].filter(Boolean).join(" / ")})</span></h3>
+        <span class="vikar-card-meta">${list.length} fravær · Total: ${fmtNum(totalHours)} t</span>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>Dato</th>
+              <th>Fra kl</th>
+              <th>Til kl</th>
+              <th class="num">Total (60-min)</th>
+              <th>Årsak</th>
+              <th>Status vikar</th>
+              <th>Vikar</th>
+              <th>Notat</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(e => {
+              const { net } = calcHours(e);
+              return `
+                <tr>
+                  <td class="center" style="white-space:nowrap">${formatDateNO(e.dato)}</td>
+                  <td class="center">${e.fra || ""}</td>
+                  <td class="center">${e.til || ""}</td>
+                  <td class="num"><strong>${fmtNum(net)}</strong></td>
+                  <td>${e.aarsak || ""}</td>
+                  <td>${e.status || ""}</td>
+                  <td>${e.vikar || ""}</td>
+                  <td>${e.notat || ""}</td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderAnsatte() {
   const tbody = document.getElementById("ansatteBody");
   tbody.innerHTML = "";
-  ansatte.forEach(a => {
+  const sortedAnsatte = [...ansatte].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+  sortedAnsatte.forEach(a => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><input value="${a.navn}" data-k="navn" /></td>
-      <td>${buildSelect(["Lærer", "Fagarbeider"], a.stilling, "stilling")}</td>
+      <td>${buildSelect(["Lærer", "Fagarbeider", "Skoleadmin"], a.stilling, "stilling")}</td>
       <td><input value="${a.trinn || ""}" data-k="trinn" placeholder="f.eks. 2. trinn" /></td>
       <td><input value="${a.info || ""}" data-k="info" /></td>
       <td class="center"><button class="btn-icon">🗑</button></td>
@@ -589,7 +952,8 @@ function renderAnsatte() {
 function renderVikarer() {
   const tbody = document.getElementById("vikarerBody");
   tbody.innerHTML = "";
-  vikarer.forEach(v => {
+  const sortedVikarer = [...vikarer].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+  sortedVikarer.forEach(v => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><input value="${v.navn}" data-k="navn" /></td>
@@ -606,7 +970,6 @@ function renderVikarer() {
     tbody.appendChild(tr);
   });
 }
-
 // --- Fanebytte & knapper ---
 document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -648,3 +1011,243 @@ document.getElementById("btnPrintVikarer").addEventListener("click", () => {
 });
 
 initStorage();
+
+// --- Utskrifts-modal ---
+function initPrintModal() {
+  const modal = document.getElementById("printModal");
+  const btnOpen = document.getElementById("btnOpenPrint");
+  const btnClose = document.getElementById("btnClosePrint");
+  const btnCancel = document.getElementById("btnCancelPrint");
+  const btnDoPrint = document.getElementById("btnDoPrint");
+  const weekWrap = document.getElementById("printWeekWrap");
+  const datesWrap = document.getElementById("printDatesWrap");
+  const weekSelect = document.getElementById("printWeekSelect");
+  const fromInput = document.getElementById("printFromDate");
+  const toInput = document.getElementById("printToDate");
+  if (!modal || !btnOpen) return;
+
+  const populateWeeks = () => {
+    const calRows = buildCalendarRows(currentYear);
+    const weeksMap = new Map();
+    calRows.forEach(r => {
+      if (!weeksMap.has(r.uke)) weeksMap.set(r.uke, { start: r.dato, end: r.dato });
+      else weeksMap.get(r.uke).end = r.dato;
+    });
+    weekSelect.innerHTML = Array.from(weeksMap.entries())
+      .map(([uke, range]) => `<option value="${uke}">Uke ${uke} (${formatDateNO(range.start)} – ${formatDateNO(range.end)})</option>`)
+      .join("");
+  };
+
+  btnOpen.addEventListener("click", () => {
+    populateWeeks();
+    fromInput.value = `${currentYear}-01-01`;
+    toInput.value = `${currentYear}-12-31`;
+    modal.classList.remove("hidden");
+  });
+
+  const closeModal = () => modal.classList.add("hidden");
+  btnClose.addEventListener("click", closeModal);
+  btnCancel.addEventListener("click", closeModal);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
+
+  document.querySelectorAll('input[name="printMode"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      const isWeek = radio.value === "week" && radio.checked;
+      weekWrap.classList.toggle("hidden", !isWeek);
+      datesWrap.classList.toggle("hidden", isWeek);
+    });
+  });
+
+  btnDoPrint.addEventListener("click", () => {
+    const mode = document.querySelector('input[name="printMode"]:checked').value;
+    const calRows = buildCalendarRows(currentYear);
+
+    let fromDate, toDate, label;
+    if (mode === "week") {
+      const uke = Number(weekSelect.value);
+      const wDays = calRows.filter(r => r.uke === uke);
+      if (wDays.length === 0) return;
+      fromDate = wDays[0].dato;
+      toDate = wDays[wDays.length - 1].dato;
+      label = `Uke ${uke} (${formatDateNO(fromDate)} – ${formatDateNO(toDate)})`;
+    } else {
+      fromDate = fromInput.value;
+      toDate = toInput.value;
+      if (!fromDate || !toDate || fromDate > toDate) {
+        alert("Velg en gyldig fra- og til-dato.");
+        return;
+      }
+      label = `${formatDateNO(fromDate)} – ${formatDateNO(toDate)}`;
+    }
+
+    const filtered = entries
+      .filter(e => e.dato >= fromDate && e.dato <= toDate && e.ansatt)
+      .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+
+    const totalHours = filtered.reduce((s, e) => s + (calcHours(e).net || 0), 0);
+    const needCount = filtered.filter(e => e.status === "Trenger vikar").length;
+
+    const rowsHtml = filtered.length === 0
+      ? `<tr><td colspan="10" class="center">Ingen registrert fravær i valgt periode.</td></tr>`
+      : filtered.map(e => {
+          const { raw, net } = calcHours(e);
+          let cls = "";
+          if (e.timeplan === "Ja" || e.timeplan === "Ikke aktuelt" || e.status === "Trenger ikke vikar") cls = "print-done";
+          else if (e.status === "Trenger vikar") cls = "print-need";
+          else if (e.status === "Usikker") cls = "print-unsure";
+          const uke = getISOWeek(new Date(e.dato));
+          return `
+            <tr class="${cls}">
+              <td class="center">${uke}</td>
+              <td class="center" style="white-space:nowrap">${formatDateNO(e.dato)}</td>
+              <td>${e.ansatt || ""}</td>
+              <td>${[e.stilling, e.trinn].filter(Boolean).join(" / ")}</td>
+              <td class="center">${e.fra || ""}–${e.til || ""}</td>
+              <td>${e.aarsak || ""}</td>
+              <td>${e.status || ""}</td>
+              <td>${e.vikar || ""}</td>
+              <td class="num">${fmtNum(net)}</td>
+              <td>${e.notat || ""}</td>
+            </tr>
+          `;
+        }).join("");
+
+    document.getElementById("printArea").innerHTML = `
+      <h2>Fravær og vikar – ${label}</h2>
+      <div class="print-meta">
+        Antall oppføringer: <strong>${filtered.length}</strong> ·
+        Trenger vikar: <strong>${needCount}</strong> ·
+        Total timer (60-min): <strong>${fmtNum(totalHours)} t</strong>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="center">Uke</th>
+            <th class="center">Dato</th>
+            <th>Fraværende</th>
+            <th>Stilling / Trinn</th>
+            <th class="center">Tid</th>
+            <th>Årsak</th>
+            <th>Status</th>
+            <th>Vikar</th>
+            <th class="num">Timer (60-min)</th>
+            <th>Notat</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+
+    closeModal();
+    window.print();
+  });
+}
+
+initPrintModal();
+
+// --- Eksport til JSON (alt) og Excel (kalender) ---
+function initExports() {
+  const btnJson = document.getElementById("btnExportJson");
+  const btnExcel = document.getElementById("btnExportExcel");
+
+  if (btnJson) {
+    btnJson.addEventListener("click", () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        year: currentYear,
+        ansatte,
+        vikarer,
+        entries
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fravaer-vikar-backup-${currentYear}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (btnExcel) {
+    btnExcel.addEventListener("click", () => {
+      if (typeof XLSX === "undefined") {
+        alert("Excel-biblioteket ble ikke lastet. Sjekk at SheetJS <script>-linjen ligger i index.html og at du har internett.");
+        return;
+      }
+
+      const calRows = buildCalendarRows(currentYear);
+      const rows = [];
+
+      calRows.forEach(cal => {
+        const dayEntries = entries.filter(e => e.dato === cal.dato);
+        const list = dayEntries.length > 0 ? dayEntries : [{ isEmpty: true }];
+
+        list.forEach(entry => {
+          const { raw, net } = entry.isEmpty ? { raw: null, net: null } : calcHours(entry);
+          rows.push({
+            "Uke": cal.uke,
+            "Dato": formatDateNO(cal.dato),
+            "Dag": cal.dag,
+            "Fraværende": entry.ansatt || "",
+            "Stilling": entry.stilling || "",
+            "Fra kl": entry.fra || "",
+            "Til kl": entry.til || "",
+            "Trinn": entry.trinn || "",
+            "Årsak": entry.aarsak || "",
+            "Status vikar": entry.status || "",
+            "Vikar / Lønnskode": entry.vikar || "",
+            "Timer (F–G)": raw !== null ? Number(raw.toFixed(2)) : "",
+            "Total (60-min)": net !== null ? Number(net.toFixed(2)) : "",
+            "Lagt inn i Timeplan": entry.timeplan || "",
+            "Notat": entry.notat || cal.specialNote || ""
+          });
+        });
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      // Sett passe kolonnebredder
+      ws["!cols"] = [
+        { wch: 5 }, { wch: 11 }, { wch: 8 }, { wch: 24 }, { wch: 13 },
+        { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 22 }, { wch: 18 },
+        { wch: 22 }, { wch: 11 }, { wch: 13 }, { wch: 16 }, { wch: 28 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `Kalender ${currentYear}`);
+      XLSX.writeFile(wb, `fravaer-vikar-kalender-${currentYear}.xlsx`);
+    });
+  }
+}
+
+initExports();
+
+// --- Hamburgermeny ---
+function initHamburgerMenu() {
+  const btn = document.getElementById("btnMenuToggle");
+  const menu = document.getElementById("dropdownMenu");
+  if (!btn || !menu) return;
+
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    menu.classList.toggle("hidden");
+  });
+
+  // Lukk menyen når du klikker på en knapp inni den
+  menu.querySelectorAll(".menu-item").forEach(item => {
+    item.addEventListener("click", () => {
+      menu.classList.add("hidden");
+    });
+  });
+
+  // Lukk menyen når du klikker utenfor
+  document.addEventListener("click", (ev) => {
+    if (!menu.contains(ev.target) && !btn.contains(ev.target)) {
+      menu.classList.add("hidden");
+    }
+  });
+}
+
+initHamburgerMenu();
