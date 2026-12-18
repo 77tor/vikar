@@ -450,6 +450,7 @@ function renderOversikt() {
               <th>Årsak</th>
               <th>Notat</th>
               <th>Lagt inn i Timeplan</th>
+              <th class="center">Del-sum</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -458,8 +459,17 @@ function renderOversikt() {
     `;
 
     const tbody = card.querySelector("tbody");
+    let runningHours = 0;
+    let runningCount = 0;
+    let periodStartDate = null;
+
     list.forEach(entry => {
       const { net } = calcHours(entry);
+      if (periodStartDate === null) periodStartDate = entry.dato;
+      if (net !== null) runningHours += net;
+      runningCount++;
+
+      // Vanlig oppdragsrad
       const tr = document.createElement("tr");
       if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") {
         tr.className = "row-done";
@@ -474,13 +484,53 @@ function renderOversikt() {
         <td>${entry.aarsak || ""}</td>
         <td>${entry.notat || ""}</td>
         <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
+        <td class="center">
+          <button class="btn-sum" title="${entry.subtotalAfter ? "Fjern summering her" : "Sett inn del-sum etter denne raden"}">
+            ${entry.subtotalAfter ? "− Fjern" : "Σ Hit"}
+          </button>
+        </td>
       `;
+
       tr.querySelector('[data-field="timeplan"]').addEventListener("change", (ev) => {
         entry.timeplan = ev.target.value;
         saveEntries();
         renderAll();
       });
+
+      tr.querySelector(".btn-sum").addEventListener("click", () => {
+        entry.subtotalAfter = !entry.subtotalAfter;
+        saveEntries();
+        renderAll();
+      });
+
       tbody.appendChild(tr);
+
+      // Hvis det er satt en del-sum etter denne raden, vis summeringsraden og nullstill telleren
+      if (entry.subtotalAfter) {
+        const subTr = document.createElement("tr");
+        subTr.className = "row-subtotal";
+        subTr.innerHTML = `
+          <td colspan="3">Del-sum (${formatDateNO(periodStartDate)} – ${formatDateNO(entry.dato)}, ${runningCount} oppdrag)</td>
+          <td class="num">${fmtNum(runningHours)}</td>
+          <td colspan="5" style="font-weight:400; font-size:12px;">
+            Summering fra forrige del-sum (ikke medregnet tidligere førte perioder)
+          </td>
+          <td class="center">
+            <button class="btn-icon btn-remove-sub" title="Fjern denne del-summen">✕</button>
+          </td>
+        `;
+        subTr.querySelector(".btn-remove-sub").addEventListener("click", () => {
+          entry.subtotalAfter = false;
+          saveEntries();
+          renderAll();
+        });
+        tbody.appendChild(subTr);
+
+        // Nullstill løpende sum slik at neste del-sum starter helt på nytt etter denne raden
+        runningHours = 0;
+        runningCount = 0;
+        periodStartDate = null;
+      }
     });
 
     container.appendChild(card);
