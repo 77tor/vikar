@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fravær og Vikar</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>FRAVÆR OG VIKAR <span id="headerYear">2027</span></h1>
+      <p id="statusBadge" class="badge">Lokal lagring (localStorage)</p>
+    </div>
+    <div class="topbar-right">
+      <label class="year-select-label">
+        År:
+        <select id="yearSelect">
+          <option value="2026">2026</option>
+          <option value="2027" selected>2027</option>
+          <option value="2028">2028</option>
+          <option value="2029">2029</option>
+        </select>
+      </label>
+      <button id="btnAddEntry" class="btn btn-primary">+ Ny oppføring</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="kalender">Kalender</button>
+    <button class="tab" data-tab="oversikt">Oversikt</button>
+    <button class="tab" data-tab="ansatte">Ansatte</button>
+    <button class="tab" data-tab="vikarer">Vikarer</button>
+  </nav>
+
+  <main>
+    <!-- FANE: KALENDER -->
+    <section id="tab-kalender" class="tab-content active">
+      <div class="summary-bar">
+        <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
+        <div>Trenger vikar: <strong id="sumNeed" class="text-red">0</strong></div>
+        <div>Total timer (60-min): <strong id="sumHours">0,00</strong> t</div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="kalenderTable">
+          <thead>
+            <tr>
+              <th>Uke</th>
+              <th>Dato</th>
+              <th>Dag</th>
+              <th>Fraværende</th>
+              <th>Stilling</th>
+              <th>Fra kl</th>
+              <th>Til kl</th>
+              <th>Trinn</th>
+              <th>Årsak</th>
+              <th>Status vikar</th>
+              <th>Vikar / Lønnskode</th>
+              <th>Timer (F–G)</th>
+              <th>Total (60-min)</th>
+              <th>Lagt inn i Timeplan</th>
+              <th>Notat</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="kalenderBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FANE: OVERSIKT -->
+    <section id="tab-oversikt" class="tab-content">
+      <h2>Oppsummering per ansatt</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ansatt</th>
+              <th>Stilling</th>
+              <th>Trinn</th>
+              <th>Antall fravær</th>
+              <th>Total timer (60-min)</th>
+            </tr>
+          </thead>
+          <tbody id="oversiktAnsatteBody"></tbody>
+        </table>
+      </div>
+
+      <h2 style="margin-top: 24px;">Oppsummering per vikar</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Vikar / Lønnskode</th>
+              <th>Antall oppdrag</th>
+              <th>Total timer (60-min)</th>
+            </tr>
+          </thead>
+          <tbody id="oversiktVikarerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FANE: ANSATTE -->
+    <section id="tab-ansatte" class="tab-content">
+      <div class="panel-header">
+        <h2>Ansatte</h2>
+        <button id="btnAddAnsatt" class="btn btn-primary">+ Legg til ansatt</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Navn</th>
+              <th>Stilling</th>
+              <th>Trinn</th>
+              <th>Info / notat</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ansatteBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FANE: VIKARER -->
+    <section id="tab-vikarer" class="tab-content">
+      <div class="panel-header">
+        <h2>Vikarer og lønnskoder</h2>
+        <button id="btnAddVikar" class="btn btn-primary">+ Legg til vikar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Navn / kode</th>
+              <th>Info</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="vikarerBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

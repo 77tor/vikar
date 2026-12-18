@@ -1,0 +1,175 @@
+:root {
+  --dark-blue: #1f4e78;
+  --accent-blue: #2f5597;
+  --border: #d0d7de;
+  --bg: #f6f8fa;
+  --white: #ffffff;
+
+  --row-done: #e2efda;      /* Lagt inn i Timeplan: Ja / Ikke aktuelt */
+  --row-need: #ffe0e0;      /* Status: Trenger vikar */
+  --row-fri: #d9e1f2;       /* Offentlig fridag */
+  --row-pl: #fce4d6;        /* Planleggingsdag */
+  --row-ferie: #e2efda;     /* Skoleferie */
+  --row-sommer: #fff2cc;    /* Sommerferie */
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Calibri, sans-serif;
+  background: var(--bg);
+  color: #1f2328;
+  font-size: 13px;
+}
+
+.topbar {
+  background: var(--dark-blue);
+  color: var(--white);
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.topbar h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+.badge {
+  display: inline-block;
+  margin: 4px 0 0;
+  font-size: 11px;
+  background: rgba(255,255,255,0.18);
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.year-select-label { font-weight: 600; }
+.year-select-label select {
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: none;
+  font-weight: 600;
+}
+
+.btn {
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.btn-primary {
+  background: #2ea043;
+  color: var(--white);
+  border-color: #2ea043;
+}
+.btn-primary:hover { background: #268639; }
+.btn-icon {
+  padding: 3px 6px;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.btn-icon:hover { background: rgba(0,0,0,0.08); }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 20px 0;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+  color: #57606a;
+  border-radius: 6px 6px 0 0;
+}
+.tab.active {
+  background: var(--bg);
+  color: var(--dark-blue);
+  border-color: var(--border);
+}
+
+main { padding: 16px 20px; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.summary-bar {
+  display: flex;
+  gap: 24px;
+  background: var(--white);
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.text-red { color: #cf222e; }
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.panel-header h2 { margin: 0; font-size: 16px; }
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1100px;
+}
+th {
+  background: var(--dark-blue);
+  color: var(--white);
+  padding: 8px 6px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+  white-space: nowrap;
+}
+td {
+  border-top: 1px solid #e6ebf1;
+  padding: 3px 4px;
+  vertical-align: middle;
+}
+td input, td select {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 3px;
+}
+td input:focus, td select:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+  background: var(--white);
+}
+td.num { text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.center { text-align: center; }
+
+tr.row-done { background: var(--row-done); }
+tr.row-need { background: var(--row-need); }
+tr.row-fri { background: var(--row-fri); }
+tr.row-pl { background: var(--row-pl); }
+tr.row-ferie { background: var(--row-ferie); }
+tr.row-sommer { background: var(--row-sommer); font-weight: 600; }
