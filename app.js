@@ -16,16 +16,75 @@ let vikarer = [];
 let entries = []; // Fraværsoppføringer for valgt år
 let db = null;
 
-// --- Lagring (localStorage eller Firebase Firestore) ---
+const ALLOWED_EMAILS = [
+  "77tor@ikrs.no",
+  "tor.skarprud@gmail.com"
+];
+
+let auth = null;
+
 async function initStorage() {
-  if (USE_FIREBASE) {
-    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-    const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-    const app = initializeApp(firebaseConfig);
-    db = { fs: getFirestore(app), doc, getDoc, setDoc };
-    document.getElementById("statusBadge").textContent = "Koblet til Firebase Firestore";
+  const loginScreen = document.getElementById("loginScreen");
+  const loginError = document.getElementById("loginError");
+  const userEmailEl = document.getElementById("userEmail");
+  const btnLogout = document.getElementById("btnLogout");
+  const btnGoogleLogin = document.getElementById("btnGoogleLogin");
+
+  if (!USE_FIREBASE) {
+    loginScreen.classList.add("hidden");
+    await loadData();
+    return;
   }
-  await loadData();
+
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const {
+    getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+  } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+
+  const app = initializeApp(firebaseConfig);
+  db = { fs: getFirestore(app), doc, getDoc, setDoc };
+  auth = getAuth(app);
+
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+
+  btnGoogleLogin.addEventListener("click", async () => {
+    loginError.textContent = "";
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      loginError.textContent = "Innlogging feilet: " + err.message;
+    }
+  });
+
+  btnLogout.addEventListener("click", async () => {
+    await signOut(auth);
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      loginScreen.classList.remove("hidden");
+      btnLogout.style.display = "none";
+      userEmailEl.textContent = "";
+      return;
+    }
+
+    const email = (user.email || "").toLowerCase();
+    if (!ALLOWED_EMAILS.includes(email)) {
+      loginError.textContent = `Ingen tilgang for ${user.email}.`;
+      await signOut(auth);
+      return;
+    }
+
+    // Godkjent bruker
+    loginError.textContent = "";
+    loginScreen.classList.add("hidden");
+    userEmailEl.textContent = user.email;
+    btnLogout.style.display = "inline-block";
+    document.getElementById("statusBadge").textContent = "Koblet til Firebase Firestore";
+    await loadData();
+  });
 }
 
 async function loadData() {

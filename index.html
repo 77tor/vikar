@@ -7,6 +7,16 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+<!-- INNLOGGINGSSKJERM -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <h1>FRAVÆR OG VIKAR</h1>
+      <p>Logg inn med en godkjent Google-konto for å få tilgang.</p>
+      <button id="btnGoogleLogin" class="btn btn-primary">Logg inn med Google</button>
+      <p id="loginError" class="login-error"></p>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-left">
       <h1>FRAVÆR OG VIKAR <span id="headerYear">2027</span></h1>
@@ -23,6 +33,8 @@
         </select>
       </label>
       <button id="btnAddEntry" class="btn btn-primary">+ Ny oppføring</button>
+      <span id="userEmail" class="user-email"></span>
+      <button id="btnLogout" class="btn" style="display:none;">Logg ut</button>
     </div>
   </header>
 
