@@ -16,6 +16,9 @@ let vikarer = [];
 let entries = []; // Fraværsoppføringer for valgt år
 let db = null;
 let selectedVikarTab = null; // null = velger første vikar automatisk, "__ALL__" = viser alle
+let selectedWeekView = null; // husker valgt ukenummer i Uke-visning
+let weekViewMode = "simple"; // "simple" eller "advanced"
+let editingEntryId = null;
 let selectedAnsattTab = "__SUMMARY__"; // "__SUMMARY__" = Oppsummering & diagram, ellers ansattens navn
 
 const ALLOWED_EMAILS = [
@@ -240,6 +243,7 @@ function renderAll() {
   document.getElementById("headerYear").textContent = currentYear;
   document.getElementById("sumYear").textContent = currentYear;
   renderKalender();
+  renderWeekView();
   renderOversikt();
   renderFravaer();
   renderAnsatte();
@@ -1251,3 +1255,334 @@ function initHamburgerMenu() {
 }
 
 initHamburgerMenu();
+
+// --- Uke-visning (Enkel og Avansert) ---
+function renderWeekView() {
+  const select = document.getElementById("weekViewSelect");
+  const summaryEl = document.getElementById("weekViewSummary");
+  const listEl = document.getElementById("weekViewList");
+  const btnPrev = document.getElementById("btnPrevWeek");
+  const btnNext = document.getElementById("btnNextWeek");
+  const subTabs = document.querySelectorAll("#weekViewSubTabs .sub-tab");
+  if (!select || !summaryEl || !listEl) return;
+
+  // Oppdater aktiv underfane (Enkel / Avansert)
+  subTabs.forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.wvMode === weekViewMode);
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        weekViewMode = btn.dataset.wvMode;
+        renderWeekView();
+      });
+    }
+  });
+
+  const calRows = buildCalendarRows(currentYear);
+  const weeks = [];
+  calRows.forEach(cal => {
+    const last = weeks[weeks.length - 1];
+    if (last && last.uke === cal.uke) last.days.push(cal);
+    else weeks.push({ uke: cal.uke, days: [cal] });
+  });
+
+  if (weeks.length === 0) return;
+
+  const todayISO = toISO(new Date());
+  if (selectedWeekView === null || !weeks.some(w => w.uke === selectedWeekView)) {
+    const match = weeks.find(w => w.days.some(d => d.dato >= todayISO));
+    selectedWeekView = match ? match.uke : weeks[0].uke;
+  }
+
+  select.innerHTML = weeks.map(w => {
+    const first = formatDateNO(w.days[0].dato);
+    const last = formatDateNO(w.days[w.days.length - 1].dato);
+    return `<option value="${w.uke}" ${w.uke === selectedWeekView ? "selected" : ""}>Uke ${w.uke} (${first} – ${last})</option>`;
+  }).join("");
+
+  if (!select.dataset.bound) {
+    select.dataset.bound = "1";
+    select.addEventListener("change", () => {
+      selectedWeekView = Number(select.value);
+      renderWeekView();
+    });
+    btnPrev.addEventListener("click", () => {
+      const idx = weeks.findIndex(w => w.uke === selectedWeekView);
+      if (idx > 0) { selectedWeekView = weeks[idx - 1].uke; renderWeekView(); }
+    });
+    btnNext.addEventListener("click", () => {
+      const idx = weeks.findIndex(w => w.uke === selectedWeekView);
+      if (idx < weeks.length - 1) { selectedWeekView = weeks[idx + 1].uke; renderWeekView(); }
+    });
+  }
+
+  const week = weeks.find(w => w.uke === selectedWeekView) || weeks[0];
+  let count = 0, need = 0, hours = 0;
+
+  listEl.innerHTML = "";
+
+  const ansattOptions = [...ansatte].map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const vikarOptions = [...vikarer].map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const trashSvg = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+
+  week.days.forEach(cal => {
+    const dayEntries = entries.filter(e => e.dato === cal.dato);
+    const card = document.createElement("div");
+    card.className = "wv-day-card";
+
+    const header = document.createElement("div");
+    header.className = "wv-day-header";
+    header.innerHTML = `
+      <div>
+        <span>${cal.dag} ${formatDateNO(cal.dato)}</span>
+        ${cal.specialNote ? `<span class="wv-day-note">· ${cal.specialNote}</span>` : ""}
+      </div>
+      <button class="btn wv-add-btn" title="Legg til fravær">＋ Ny</button>
+    `;
+    header.querySelector(".wv-add-btn").addEventListener("click", () => {
+      const isMonday = (cal.dag || "").toLowerCase().startsWith("man");
+      const newEntry = {
+        id: crypto.randomUUID(), dato: cal.dato,
+        ansatt: "", stilling: "", fra: "08:30", til: isMonday ? "13:30" : "13:15",
+        trinn: "", aarsak: "", status: "Trenger vikar", vikar: "", timeplan: "", notat: ""
+      };
+      entries.push(newEntry);
+      saveEntries();
+      renderAll();
+      if (weekViewMode === "simple") openEntryEditModal(newEntry.id);
+    });
+    card.appendChild(header);
+
+    if (dayEntries.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "wv-empty";
+      empty.textContent = "Ingen registrert fravær";
+      card.appendChild(empty);
+    } else {
+      dayEntries.forEach(entry => {
+        const { net } = calcHours(entry);
+        if (entry.ansatt) {
+          count++;
+          if (entry.status === "Trenger vikar") need++;
+          if (net !== null) hours += net;
+        }
+
+        // ENKEL VISNING
+        if (weekViewMode === "simple") {
+          const row = document.createElement("div");
+          row.className = "wv-simple-row";
+          if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt" || entry.status === "Trenger ikke vikar") {
+            row.classList.add("row-done");
+          } else if (entry.status === "Trenger vikar") {
+            row.classList.add("row-need");
+          } else if (entry.status === "Usikker") {
+            row.classList.add("row-unsure");
+          }
+
+          let badgeText = entry.status || "Ikke satt";
+          if (entry.vikar) badgeText = `Vikar: ${entry.vikar}`;
+
+          row.innerHTML = `
+            <div class="wv-simple-main">${entry.ansatt || "(Velg ansatt)"}</div>
+            <div class="wv-simple-status">${badgeText}</div>
+          `;
+          row.addEventListener("click", () => openEntryEditModal(entry.id));
+          card.appendChild(row);
+          return;
+        }
+
+        // AVANSERT VISNING (samme som før)
+        const item = document.createElement("div");
+        item.className = "wv-entry";
+        if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt" || entry.status === "Trenger ikke vikar") {
+          item.classList.add("row-done");
+        } else if (entry.status === "Trenger vikar") {
+          item.classList.add("row-need");
+        } else if (entry.status === "Usikker") {
+          item.classList.add("row-unsure");
+        }
+
+        item.innerHTML = `
+          <div class="wv-entry-top">
+            ${buildSelect(ansattOptions, entry.ansatt || "", "ansatt")}
+            <button class="btn-icon btn-del" title="Slett denne raden">${trashSvg}</button>
+          </div>
+          <div class="wv-grid">
+            <div class="wv-field">
+              <label>Fra kl</label>
+              <input type="text" class="wv-fra" value="${entry.fra || ""}" placeholder="08:30" />
+            </div>
+            <div class="wv-field">
+              <label>Til kl</label>
+              <input type="text" class="wv-til" value="${entry.til || ""}" placeholder="13:15" />
+            </div>
+            <div class="wv-field">
+              <label>Status</label>
+              ${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}
+            </div>
+            <div class="wv-field">
+              <label>Vikar</label>
+              ${buildSelect(vikarOptions, entry.vikar || "", "vikar")}
+            </div>
+            <div class="wv-field">
+              <label>Årsak</label>
+              ${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}
+            </div>
+            <div class="wv-field">
+              <label>Trinn</label>
+              <input type="text" class="wv-trinn" value="${entry.trinn || ""}" placeholder="Trinn" />
+            </div>
+            <div class="wv-field wv-span-2">
+              <label>Notat</label>
+              <input type="text" class="wv-notat" value="${entry.notat || ""}" placeholder="Notat..." />
+            </div>
+          </div>
+          ${net !== null ? `<div class="wv-hours">Total (60-min): ${fmtNum(net)} t</div>` : ""}
+        `;
+
+        item.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
+          entry.ansatt = ev.target.value;
+          const found = ansatte.find(a => a.navn === entry.ansatt);
+          if (found) {
+            entry.stilling = found.stilling || entry.stilling;
+            entry.trinn = found.trinn || entry.trinn;
+          }
+          saveEntries(); renderAll();
+        });
+        item.querySelector('[data-field="status"]').addEventListener("change", (ev) => {
+          entry.status = ev.target.value;
+          saveEntries(); renderAll();
+        });
+        item.querySelector('[data-field="vikar"]').addEventListener("change", (ev) => {
+          entry.vikar = ev.target.value;
+          if (entry.vikar) entry.status = "Funnet vikar";
+          else if (entry.status === "Funnet vikar") entry.status = "Trenger vikar";
+          saveEntries(); renderAll();
+        });
+        item.querySelector('[data-field="aarsak"]').addEventListener("change", (ev) => {
+          entry.aarsak = ev.target.value;
+          saveEntries(); renderAll();
+        });
+        item.querySelector(".wv-fra").addEventListener("change", (ev) => {
+          entry.fra = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
+        item.querySelector(".wv-til").addEventListener("change", (ev) => {
+          entry.til = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
+        item.querySelector(".wv-trinn").addEventListener("change", (ev) => {
+          entry.trinn = ev.target.value;
+          saveEntries();
+        });
+        item.querySelector(".wv-notat").addEventListener("change", (ev) => {
+          entry.notat = ev.target.value;
+          saveEntries();
+        });
+        item.querySelector(".btn-del").addEventListener("click", () => {
+          const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
+          if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
+          entries = entries.filter(x => x.id !== entry.id);
+          saveEntries(); renderAll();
+        });
+
+        card.appendChild(item);
+      });
+    }
+
+    listEl.appendChild(card);
+  });
+
+  summaryEl.innerHTML = `
+    <div>Fravær i uke ${week.uke}: <strong>${count}</strong></div>
+    <div>Trenger vikar: <strong class="text-red">${need}</strong></div>
+    <div>Total (60-min): <strong>${fmtNum(hours)}</strong> t</div>
+  `;
+}
+
+// --- Modal for redigering av enkeltfravær ---
+function openEntryEditModal(entryId) {
+  const modal = document.getElementById("entryEditModal");
+  const entry = entries.find(x => x.id === entryId);
+  if (!modal || !entry) return;
+
+  editingEntryId = entryId;
+  document.getElementById("entryEditTitle").textContent = `Fravær – ${formatDateNO(entry.dato)}`;
+
+  const ansattSel = document.getElementById("emAnsatt");
+  const vikarSel = document.getElementById("emVikar");
+  const aarsakSel = document.getElementById("emAarsak");
+
+  const sortedAnsatte = [...ansatte].map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const sortedVikarer = [...vikarer].map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb"));
+
+  ansattSel.innerHTML = `<option value=""></option>` + sortedAnsatte.map(n => `<option value="${n}">${n}</option>`).join("");
+  vikarSel.innerHTML = `<option value=""></option>` + sortedVikarer.map(n => `<option value="${n}">${n}</option>`).join("");
+  aarsakSel.innerHTML = ARSAKER.map(a => `<option value="${a}">${a}</option>`).join("");
+
+  ansattSel.value = entry.ansatt || "";
+  document.getElementById("emFra").value = entry.fra || "";
+  document.getElementById("emTil").value = entry.til || "";
+  document.getElementById("emStatus").value = entry.status || "";
+  vikarSel.value = entry.vikar || "";
+  aarsakSel.value = entry.aarsak || "";
+  document.getElementById("emTrinn").value = entry.trinn || "";
+  document.getElementById("emNotat").value = entry.notat || "";
+
+  modal.classList.remove("hidden");
+}
+
+function initEntryEditModal() {
+  const modal = document.getElementById("entryEditModal");
+  if (!modal) return;
+
+  const close = () => {
+    modal.classList.add("hidden");
+    editingEntryId = null;
+  };
+
+  document.getElementById("btnCloseEntryEdit").addEventListener("click", close);
+  document.getElementById("btnCancelEntryEdit").addEventListener("click", close);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
+
+  document.getElementById("emVikar").addEventListener("change", (ev) => {
+    const statusEl = document.getElementById("emStatus");
+    if (ev.target.value) statusEl.value = "Funnet vikar";
+    else if (statusEl.value === "Funnet vikar") statusEl.value = "Trenger vikar";
+  });
+
+  document.getElementById("btnSaveEntryEdit").addEventListener("click", () => {
+    const entry = entries.find(x => x.id === editingEntryId);
+    if (!entry) return;
+
+    const newAnsatt = document.getElementById("emAnsatt").value;
+    entry.ansatt = newAnsatt;
+    const found = ansatte.find(a => a.navn === newAnsatt);
+    if (found && !entry.stilling) entry.stilling = found.stilling || "";
+
+    entry.fra = normalizeTime(document.getElementById("emFra").value);
+    entry.til = normalizeTime(document.getElementById("emTil").value);
+    entry.status = document.getElementById("emStatus").value;
+    entry.vikar = document.getElementById("emVikar").value;
+    entry.aarsak = document.getElementById("emAarsak").value;
+    entry.trinn = document.getElementById("emTrinn").value;
+    entry.notat = document.getElementById("emNotat").value;
+
+    saveEntries();
+    renderAll();
+    close();
+  });
+
+  document.getElementById("btnDeleteEntryModal").addEventListener("click", () => {
+    const entry = entries.find(x => x.id === editingEntryId);
+    if (!entry) return;
+    const desc = `${formatDateNO(entry.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
+    if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
+    entries = entries.filter(x => x.id !== entry.id);
+    saveEntries();
+    renderAll();
+    close();
+  });
+}
+
+initEntryEditModal();

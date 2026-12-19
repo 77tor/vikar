@@ -67,6 +67,7 @@
 
 <nav class="tabs">
     <button class="tab active" data-tab="kalender">Kalender</button>
+    <button class="tab" data-tab="ukevisning">Uke-visning</button>
     <button class="tab" data-tab="oversikt">Timeliste</button>
     <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
@@ -107,6 +108,22 @@
           <tbody id="kalenderBody"></tbody>
         </table>
       </div>
+    </section>
+
+<!-- FANE: UKE-VISNING (MOBILVENNLIG) -->
+    <section id="tab-ukevisning" class="tab-content">
+      <div class="sub-tabs" id="weekViewSubTabs">
+        <button class="sub-tab active" data-wv-mode="simple">Enkel</button>
+        <button class="sub-tab" data-wv-mode="advanced">Avansert</button>
+      </div>
+
+      <div class="week-view-toolbar">
+        <button id="btnPrevWeek" class="btn" title="Forrige uke">‹</button>
+        <select id="weekViewSelect" class="week-view-select"></select>
+        <button id="btnNextWeek" class="btn" title="Neste uke">›</button>
+      </div>
+      <div id="weekViewSummary" class="summary-bar"></div>
+      <div id="weekViewList" class="week-view-list"></div>
     </section>
 
 <!-- FANE: TIMELISTE -->
@@ -215,6 +232,67 @@
 
 <!-- Skjult område som kun vises ved utskrift -->
 <div id="printArea" class="print-only"></div>
+
+<!-- Redigerings-modal for Enkel uke-visning -->
+<div id="entryEditModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="entryEditTitle">Rediger fravær</h3>
+      <button id="btnCloseEntryEdit" class="btn-icon" title="Lukk">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="wv-grid">
+        <div class="wv-field wv-span-2">
+          <label for="emAnsatt">Fraværende</label>
+          <select id="emAnsatt"></select>
+        </div>
+        <div class="wv-field">
+          <label for="emFra">Fra kl</label>
+          <input type="text" id="emFra" placeholder="08:30" />
+        </div>
+        <div class="wv-field">
+          <label for="emTil">Til kl</label>
+          <input type="text" id="emTil" placeholder="13:15" />
+        </div>
+        <div class="wv-field">
+          <label for="emStatus">Status</label>
+          <select id="emStatus">
+            <option value=""></option>
+            <option value="Trenger vikar">Trenger vikar</option>
+            <option value="Funnet vikar">Funnet vikar</option>
+            <option value="Trenger ikke vikar">Trenger ikke vikar</option>
+            <option value="Usikker">Usikker</option>
+          </select>
+        </div>
+        <div class="wv-field">
+          <label for="emVikar">Vikar</label>
+          <select id="emVikar"></select>
+        </div>
+        <div class="wv-field">
+          <label for="emAarsak">Årsak</label>
+          <select id="emAarsak"></select>
+        </div>
+        <div class="wv-field">
+          <label for="emTrinn">Trinn</label>
+          <input type="text" id="emTrinn" placeholder="Trinn" />
+        </div>
+        <div class="wv-field wv-span-2">
+          <label for="emNotat">Notat</label>
+          <input type="text" id="emNotat" placeholder="Notat..." />
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer modal-footer-split">
+      <button id="btnDeleteEntryModal" class="btn btn-danger-outline">Slett</button>
+      <div style="display:flex; gap:8px;">
+        <button id="btnCancelEntryEdit" class="btn">Avbryt</button>
+        <button id="btnSaveEntryEdit" class="btn btn-primary">Lagre</button>
+      </div>
+    </div>
+  </div>
+</div>
 
   <script type="module" src="app.js"></script>
 </body>
