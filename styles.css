@@ -178,6 +178,29 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .print-field-row.hidden { display: none; }
 .print-field-row select, .print-field-row input[type="date"] { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
 
+
+/* ===== TOAST, I DAG & FARGEFORKLARING ===== */
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--dark-blue); color: var(--white); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25); z-index: 2000; opacity: 1; transition: opacity 0.25s ease; }
+.toast.hidden { opacity: 0; pointer-events: none; }
+.legend-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #57606a; margin-bottom: 8px; padding: 0 2px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); }
+.dot-need   { background: #e05a65; border: 1px solid #c93b47; }
+.dot-unsure { background: #e6b84c; border: 1px solid #c99726; }
+.dot-done   { background: #46a36c; border: 1px solid #2d8250; }
+.is-today { border-left: 4px solid var(--accent-blue) !important; }
+.today-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; color: var(--white); background: var(--accent-blue); border-radius: 99px; vertical-align: middle; }
+
+/* ===== FILTERLINJE & BADGE ===== */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.filter-control { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); font-size: 13px; font-family: inherit; color: #1f2328; }
+#calFilterSearch { flex: 1; min-width: 180px; }
+.sub-tab-badge.hidden { display: none; }
+
+/* ===== MODAL-VALIDERING ===== */
+.modal-error { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--row-need); color: #b42318; font-size: 12px; font-weight: 600; border: 1px solid #f0b8bc; }
+.modal-error.hidden { display: none; }
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 10px; }

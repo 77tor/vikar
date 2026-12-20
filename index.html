@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fravær og Vikar</title>
-  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1b365d" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-<!-- INNLOGGINGSSKJERM -->
+  <!-- INNLOGGINGSSKJERM -->
   <div id="loginScreen" class="login-screen">
     <div class="login-card">
       <h1>FRAVÆR OG VIKAR</h1>
@@ -19,6 +21,7 @@
     </div>
   </div>
 
+  <!-- TOPPLINJE -->
   <header class="topbar">
     <div class="topbar-left">
       <img src="favicon.svg" alt="Logo" class="topbar-logo" />
@@ -54,8 +57,11 @@
 
           <hr class="menu-divider" />
 
-          <button id="btnExportJson" class="menu-item">Last ned JSON</button>
+
           <button id="btnExportExcel" class="menu-item">Last ned Excel</button>
+          <button id="btnExportJson" class="menu-item">Last ned JSON</button>
+          <button id="btnImportJson" class="menu-item">Last opp JSON</button>
+          <input type="file" id="importJsonFile" accept=".json,application/json" style="display:none;" />
 
           <hr class="menu-divider" />
 
@@ -68,9 +74,10 @@
     </div>
   </header>
 
-<nav class="tabs">
+  <!-- HOVEDFANER -->
+  <nav class="tabs">
     <button class="tab active" data-tab="kalender">Kalender</button>
-    <button class="tab" data-tab="ukevisning">Uke-visning</button>
+    <button class="tab" data-tab="ukevisning">Uke-visning <span id="weekNeedBadge" class="sub-tab-badge hidden">0</span></button>
     <button class="tab" data-tab="oversikt">Timeliste</button>
     <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
@@ -78,12 +85,34 @@
   </nav>
 
   <main>
+
 <!-- FANE: KALENDER -->
     <section id="tab-kalender" class="tab-content active">
       <div class="summary-bar">
         <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
         <div>Trenger vikar: <strong id="sumNeed" class="text-red">0</strong></div>
         <div>Total timer (60-min): <strong id="sumHours">0,00</strong> t</div>
+      </div>
+
+      <div class="legend-bar">
+        <span class="legend-item"><i class="dot dot-need"></i> Trenger vikar</span>
+        <span class="legend-item"><i class="dot dot-unsure"></i> Usikker</span>
+        <span class="legend-item"><i class="dot dot-done"></i> Dekket / Trenger ikke vikar</span>
+      </div>
+
+      <div class="filter-bar">
+        <select id="calFilterStatus" class="filter-control">
+          <option value="">Alle statuser</option>
+          <option value="Trenger vikar">Kun: Trenger vikar</option>
+          <option value="Usikker">Kun: Usikker</option>
+          <option value="Funnet vikar">Kun: Funnet vikar</option>
+          <option value="Trenger ikke vikar">Kun: Trenger ikke vikar</option>
+        </select>
+        <select id="calFilterTrinn" class="filter-control">
+          <option value="">Alle trinn</option>
+        </select>
+        <input type="text" id="calFilterSearch" class="filter-control" placeholder="Søk på navn, vikar eller notat..." />
+        <button id="btnClearCalFilter" class="btn" title="Nullstill filter">Nullstill</button>
       </div>
 
       <div class="table-wrap">
@@ -113,7 +142,7 @@
       </div>
     </section>
 
-<!-- FANE: UKE-VISNING (MOBILVENNLIG) -->
+    <!-- FANE: UKE-VISNING (MOBILVENNLIG) -->
     <section id="tab-ukevisning" class="tab-content">
       <div class="sub-tabs" id="weekViewSubTabs">
         <button class="sub-tab active" data-wv-mode="simple">Enkel</button>
@@ -129,30 +158,22 @@
       <div id="weekViewList" class="week-view-list"></div>
     </section>
 
-<!-- FANE: TIMELISTE -->
+    <!-- FANE: TIMELISTE -->
     <section id="tab-oversikt" class="tab-content">
       <div class="panel-header">
         <h2>Timeliste per vikar (for overføring til Visma Timeplan)</h2>
         <button id="btnPrintVikarer" class="btn">🖨 Skriv ut / PDF</button>
       </div>
-
-      <!-- Faner bortover for hver vikar -->
       <div id="vikarTabs" class="sub-tabs"></div>
-
-      <!-- Her vises valgt vikar (eller alle) -->
       <div id="oversiktVikarerContainer"></div>
     </section>
 
-<!-- FANE: FRAVÆR -->
+    <!-- FANE: FRAVÆR -->
     <section id="tab-oppsummering" class="tab-content">
       <div class="panel-header">
         <h2>Fravær per ansatt</h2>
       </div>
-
-      <!-- Underfaner: Oppsummering + én fane per ansatt -->
       <div id="ansattTabs" class="sub-tabs"></div>
-
-      <!-- Innhold for valgt fane -->
       <div id="fravaerContainer"></div>
     </section>
 
@@ -199,104 +220,108 @@
     </section>
   </main>
 
-<!-- Utskrifts-modal -->
-<div id="printModal" class="modal-backdrop hidden">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3>Skriv ut fravær og vikar</h3>
-      <button id="btnClosePrint" class="btn-icon" title="Lukk">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <div class="print-mode-switch">
-        <label><input type="radio" name="printMode" value="week" checked /> Velg uke</label>
-        <label><input type="radio" name="printMode" value="dates" /> Velg fra / til dato</label>
+  <!-- UTSKRIFTS-MODAL -->
+  <div id="printModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Skriv ut fravær og vikar</h3>
+        <button id="btnClosePrint" class="btn-icon" title="Lukk">✕</button>
       </div>
 
-      <div id="printWeekWrap" class="print-field-row">
-        <label for="printWeekSelect">Uke:</label>
-        <select id="printWeekSelect"></select>
+      <div class="modal-body">
+        <div class="print-mode-switch">
+          <label><input type="radio" name="printMode" value="week" checked /> Velg uke</label>
+          <label><input type="radio" name="printMode" value="dates" /> Velg fra / til dato</label>
+        </div>
+
+        <div id="printWeekWrap" class="print-field-row">
+          <label for="printWeekSelect">Uke:</label>
+          <select id="printWeekSelect"></select>
+        </div>
+
+        <div id="printDatesWrap" class="print-field-row hidden">
+          <label for="printFromDate">Fra:</label>
+          <input type="date" id="printFromDate" />
+          <label for="printToDate">Til:</label>
+          <input type="date" id="printToDate" />
+        </div>
       </div>
 
-      <div id="printDatesWrap" class="print-field-row hidden">
-        <label for="printFromDate">Fra:</label>
-        <input type="date" id="printFromDate" />
-        <label for="printToDate">Til:</label>
-        <input type="date" id="printToDate" />
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button id="btnCancelPrint" class="btn-secondary">Avbryt</button>
-      <button id="btnDoPrint" class="btn-primary">Skriv ut / Lagre PDF</button>
-    </div>
-  </div>
-</div>
-
-<!-- Skjult område som kun vises ved utskrift -->
-<div id="printArea" class="print-only"></div>
-
-<!-- Redigerings-modal for Enkel uke-visning -->
-<div id="entryEditModal" class="modal-backdrop hidden">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3 id="entryEditTitle">Rediger fravær</h3>
-      <button id="btnCloseEntryEdit" class="btn-icon" title="Lukk">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <div class="wv-grid">
-        <div class="wv-field wv-span-2">
-          <label for="emAnsatt">Fraværende</label>
-          <select id="emAnsatt"></select>
-        </div>
-        <div class="wv-field">
-          <label for="emFra">Fra kl</label>
-          <input type="text" id="emFra" placeholder="08:30" />
-        </div>
-        <div class="wv-field">
-          <label for="emTil">Til kl</label>
-          <input type="text" id="emTil" placeholder="13:15" />
-        </div>
-        <div class="wv-field">
-          <label for="emStatus">Status</label>
-          <select id="emStatus">
-            <option value=""></option>
-            <option value="Trenger vikar">Trenger vikar</option>
-            <option value="Funnet vikar">Funnet vikar</option>
-            <option value="Trenger ikke vikar">Trenger ikke vikar</option>
-            <option value="Usikker">Usikker</option>
-          </select>
-        </div>
-        <div class="wv-field">
-          <label for="emVikar">Vikar</label>
-          <select id="emVikar"></select>
-        </div>
-        <div class="wv-field">
-          <label for="emAarsak">Årsak</label>
-          <select id="emAarsak"></select>
-        </div>
-<div class="wv-field">
-          <label for="emTrinn">Trinn</label>
-          <select id="emTrinn"></select>
-        </div>
-        <div class="wv-field wv-span-2">
-          <label for="emNotat">Notat</label>
-          <input type="text" id="emNotat" placeholder="Notat..." />
-        </div>
-      </div>
-    </div>
-
-    <div class="modal-footer modal-footer-split">
-      <button id="btnDeleteEntryModal" class="btn btn-danger-outline">Slett</button>
-      <div style="display:flex; gap:8px;">
-        <button id="btnCancelEntryEdit" class="btn">Avbryt</button>
-        <button id="btnSaveEntryEdit" class="btn btn-primary">Lagre</button>
+      <div class="modal-footer">
+        <button id="btnCancelPrint" class="btn">Avbryt</button>
+        <button id="btnDoPrint" class="btn btn-primary">Skriv ut / Lagre PDF</button>
       </div>
     </div>
   </div>
-</div>
 
+  <!-- SKJULT OMRÅDE SOM KUN VISES VED UTSKRIFT -->
+  <div id="printArea" class="print-only"></div>
+
+  <!-- REDIGERINGS-MODAL FOR ENKEL UKE-VISNING -->
+  <div id="entryEditModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="entryEditTitle">Rediger fravær</h3>
+        <button id="btnCloseEntryEdit" class="btn-icon" title="Lukk">✕</button>
+      </div>
+
+      <div class="modal-body">
+<p id="emError" class="modal-error hidden"></p>
+        <div class="wv-grid">
+          <div class="wv-field wv-span-2">
+            <label for="emAnsatt">Fraværende</label>
+            <select id="emAnsatt"></select>
+          </div>
+          <div class="wv-field">
+            <label for="emFra">Fra kl</label>
+            <input type="text" id="emFra" placeholder="08:30" />
+          </div>
+          <div class="wv-field">
+            <label for="emTil">Til kl</label>
+            <input type="text" id="emTil" placeholder="13:15" />
+          </div>
+          <div class="wv-field">
+            <label for="emStatus">Status</label>
+            <select id="emStatus">
+              <option value=""></option>
+              <option value="Trenger vikar">Trenger vikar</option>
+              <option value="Funnet vikar">Funnet vikar</option>
+              <option value="Trenger ikke vikar">Trenger ikke vikar</option>
+              <option value="Usikker">Usikker</option>
+            </select>
+          </div>
+          <div class="wv-field">
+            <label for="emVikar">Vikar</label>
+            <select id="emVikar"></select>
+          </div>
+          <div class="wv-field">
+            <label for="emAarsak">Årsak</label>
+            <select id="emAarsak"></select>
+          </div>
+          <div class="wv-field">
+            <label for="emTrinn">Trinn</label>
+            <select id="emTrinn"></select>
+          </div>
+          <div class="wv-field wv-span-2">
+            <label for="emNotat">Notat</label>
+            <input type="text" id="emNotat" placeholder="Notat..." />
+          </div>
+        </div>
+      </div>
+<div class="modal-footer modal-footer-split">
+        <div style="display:flex; gap:8px;">
+          <button id="btnDeleteEntryModal" class="btn btn-danger-outline">Slett</button>
+          <button id="btnCopyNextDayModal" class="btn">+1 dag</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnCancelEntryEdit" class="btn">Avbryt</button>
+          <button id="btnSaveEntryEdit" class="btn btn-primary">Lagre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

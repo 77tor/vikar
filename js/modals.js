@@ -1,0 +1,334 @@
+import {
+  ARSAKER,
+  TRINN_VALG,
+  buildCalendarRows,
+  calcHours,
+  checkVikarConflict,
+  escapeHtml,
+  fmtNum,
+  formatDateNO,
+  getISOWeek,
+  normalizeTime,
+  timeToMin
+} from "./utils.js";
+
+export function initHamburgerMenu() {
+  const btn = document.getElementById("btnMenuToggle");
+  const menu = document.getElementById("dropdownMenu");
+  if (!btn || !menu) return;
+
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    menu.classList.toggle("hidden");
+  });
+
+  menu.querySelectorAll(".menu-item").forEach(item => {
+    item.addEventListener("click", () => menu.classList.add("hidden"));
+  });
+
+  document.addEventListener("click", (ev) => {
+    if (!menu.contains(ev.target) && !btn.contains(ev.target)) {
+      menu.classList.add("hidden");
+    }
+  });
+}
+
+export function initCalendarFilters(onFilterChange) {
+  const statusEl = document.getElementById("calFilterStatus");
+  const trinnEl = document.getElementById("calFilterTrinn");
+  const searchEl = document.getElementById("calFilterSearch");
+  const clearEl = document.getElementById("btnClearCalFilter");
+  if (!statusEl || !trinnEl || !searchEl) return;
+
+  trinnEl.innerHTML = `<option value="">Alle trinn</option>` +
+    TRINN_VALG.filter(Boolean).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+
+  const notify = () => {
+    onFilterChange({
+      status: statusEl.value,
+      trinn: trinnEl.value,
+      search: searchEl.value.trim().toLowerCase()
+    });
+  };
+
+  statusEl.addEventListener("change", notify);
+  trinnEl.addEventListener("change", notify);
+  searchEl.addEventListener("input", notify);
+  clearEl?.addEventListener("click", () => {
+    statusEl.value = "";
+    trinnEl.value = "";
+    searchEl.value = "";
+    notify();
+  });
+}
+
+export function initPrintModal(getState) {
+  const modal = document.getElementById("printModal");
+  const btnOpen = document.getElementById("btnOpenPrint");
+  const btnClose = document.getElementById("btnClosePrint");
+  const btnCancel = document.getElementById("btnCancelPrint");
+  const btnDoPrint = document.getElementById("btnDoPrint");
+  const weekWrap = document.getElementById("printWeekWrap");
+  const datesWrap = document.getElementById("printDatesWrap");
+  const weekSelect = document.getElementById("printWeekSelect");
+  const fromInput = document.getElementById("printFromDate");
+  const toInput = document.getElementById("printToDate");
+  if (!modal || !btnOpen) return;
+
+  const populateWeeks = () => {
+    const { currentYear } = getState();
+    const calRows = buildCalendarRows(currentYear);
+    const weeksMap = new Map();
+    calRows.forEach(r => {
+      if (!weeksMap.has(r.uke)) weeksMap.set(r.uke, { start: r.dato, end: r.dato });
+      else weeksMap.get(r.uke).end = r.dato;
+    });
+    weekSelect.innerHTML = Array.from(weeksMap.entries())
+      .map(([uke, range]) => `<option value="${uke}">Uke ${uke} (${formatDateNO(range.start)} – ${formatDateNO(range.end)})</option>`)
+      .join("");
+  };
+
+  btnOpen.addEventListener("click", () => {
+    const { currentYear } = getState();
+    populateWeeks();
+    fromInput.value = `${currentYear}-01-01`;
+    toInput.value = `${currentYear}-12-31`;
+    modal.classList.remove("hidden");
+  });
+
+  const closeModal = () => modal.classList.add("hidden");
+  btnClose.addEventListener("click", closeModal);
+  btnCancel.addEventListener("click", closeModal);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
+
+  document.querySelectorAll('input[name="printMode"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      const isWeek = radio.value === "week" && radio.checked;
+      weekWrap.classList.toggle("hidden", !isWeek);
+      datesWrap.classList.toggle("hidden", isWeek);
+    });
+  });
+
+  btnDoPrint.addEventListener("click", () => {
+    const { currentYear, entries } = getState();
+    const mode = document.querySelector('input[name="printMode"]:checked').value;
+    const calRows = buildCalendarRows(currentYear);
+
+    let fromDate, toDate, label;
+    if (mode === "week") {
+      const uke = Number(weekSelect.value);
+      const wDays = calRows.filter(r => r.uke === uke);
+      if (wDays.length === 0) return;
+      fromDate = wDays[0].dato;
+      toDate = wDays[wDays.length - 1].dato;
+      label = `Uke ${uke} (${formatDateNO(fromDate)} – ${formatDateNO(toDate)})`;
+    } else {
+      fromDate = fromInput.value;
+      toDate = toInput.value;
+      if (!fromDate || !toDate || fromDate > toDate) {
+        alert("Velg en gyldig fra- og til-dato.");
+        return;
+      }
+      label = `${formatDateNO(fromDate)} – ${formatDateNO(toDate)}`;
+    }
+
+    const filtered = entries
+      .filter(e => e.dato >= fromDate && e.dato <= toDate && e.ansatt)
+      .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+
+    const totalHours = filtered.reduce((s, e) => s + (calcHours(e).net || 0), 0);
+    const needCount = filtered.filter(e => e.status === "Trenger vikar").length;
+
+    const rowsHtml = filtered.length === 0
+      ? `<tr><td colspan="10" class="center">Ingen registrert fravær i valgt periode.</td></tr>`
+      : filtered.map(e => {
+          const { net } = calcHours(e);
+          let cls = "";
+          if (e.timeplan === "Ja" || e.timeplan === "Ikke aktuelt" || e.status === "Trenger ikke vikar") cls = "print-done";
+          else if (e.status === "Trenger vikar") cls = "print-need";
+          else if (e.status === "Usikker") cls = "print-unsure";
+          const uke = getISOWeek(new Date(e.dato));
+          return `
+            <tr class="${cls}">
+              <td class="center">${uke}</td>
+              <td class="center" style="white-space:nowrap">${formatDateNO(e.dato)}</td>
+              <td>${escapeHtml(e.ansatt || "")}</td>
+              <td>${escapeHtml([e.stilling, e.trinn].filter(Boolean).join(" / "))}</td>
+              <td class="center">${escapeHtml(e.fra || "")}–${escapeHtml(e.til || "")}</td>
+              <td>${escapeHtml(e.aarsak || "")}</td>
+              <td>${escapeHtml(e.status || "")}</td>
+              <td>${escapeHtml(e.vikar || "")}</td>
+              <td class="num">${fmtNum(net)}</td>
+              <td>${escapeHtml(e.notat || "")}</td>
+            </tr>
+          `;
+        }).join("");
+
+    document.getElementById("printArea").innerHTML = `
+      <h2>Fravær og vikar – ${escapeHtml(label)}</h2>
+      <div class="print-meta">
+        Antall oppføringer: <strong>${filtered.length}</strong> ·
+        Trenger vikar: <strong>${needCount}</strong> ·
+        Total timer (60-min): <strong>${fmtNum(totalHours)} t</strong>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="center">Uke</th>
+            <th class="center">Dato</th>
+            <th>Fraværende</th>
+            <th>Stilling / Trinn</th>
+            <th class="center">Tid</th>
+            <th>Årsak</th>
+            <th>Status</th>
+            <th>Vikar</th>
+            <th class="num">Timer (60-min)</th>
+            <th>Notat</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+
+    closeModal();
+    window.print();
+  });
+}
+
+let editingEntryId = null;
+let pendingNewEntry = null;
+
+export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
+  const modal = document.getElementById("entryEditModal");
+  const { ansatte, vikarer, entries } = getState();
+  const isNew = Boolean(newEntryDraft);
+  const entry = isNew ? newEntryDraft : entries.find(x => x.id === entryId);
+  if (!modal || !entry) return;
+
+  editingEntryId = isNew ? null : entryId;
+  pendingNewEntry = isNew ? newEntryDraft : null;
+
+  document.getElementById("entryEditTitle").textContent = isNew
+    ? `Nytt fravær – ${formatDateNO(entry.dato)}`
+    : `Fravær – ${formatDateNO(entry.dato)}`;
+
+  const btnDel = document.getElementById("btnDeleteEntryModal");
+  if (btnDel) btnDel.style.visibility = isNew ? "hidden" : "visible";
+  const btnCopyNext = document.getElementById("btnCopyNextDayModal");
+  if (btnCopyNext) btnCopyNext.style.visibility = isNew ? "hidden" : "visible";
+
+  const ansattSel = document.getElementById("emAnsatt");
+  const vikarSel = document.getElementById("emVikar");
+  const aarsakSel = document.getElementById("emAarsak");
+  const trinnSel = document.getElementById("emTrinn");
+
+  const sortedAnsatte = [...ansatte].map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const sortedVikarer = [...vikarer].map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb"));
+
+  ansattSel.innerHTML = `<option value=""></option>` + sortedAnsatte.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  vikarSel.innerHTML = `<option value=""></option>` + sortedVikarer.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  aarsakSel.innerHTML = ARSAKER.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+  trinnSel.innerHTML = TRINN_VALG.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+
+  ansattSel.value = entry.ansatt || "";
+  document.getElementById("emFra").value = entry.fra || "";
+  document.getElementById("emTil").value = entry.til || "";
+  document.getElementById("emStatus").value = entry.status || "";
+  vikarSel.value = entry.vikar || "";
+  aarsakSel.value = entry.aarsak || "";
+  trinnSel.value = entry.trinn || "";
+  document.getElementById("emNotat").value = entry.notat || "";
+
+  const errEl = document.getElementById("emError");
+  if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+
+  modal.classList.remove("hidden");
+}
+
+export function initEntryEditModal(getState, { onSave, onDelete, onCopyNext }) {
+  const modal = document.getElementById("entryEditModal");
+  if (!modal) return;
+
+  const close = () => {
+    modal.classList.add("hidden");
+    editingEntryId = null;
+    pendingNewEntry = null;
+  };
+
+  document.getElementById("btnCloseEntryEdit").addEventListener("click", close);
+  document.getElementById("btnCancelEntryEdit").addEventListener("click", close);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
+
+  document.getElementById("emVikar").addEventListener("change", (ev) => {
+    const statusEl = document.getElementById("emStatus");
+    if (ev.target.value) statusEl.value = "Funnet vikar";
+    else if (statusEl.value === "Funnet vikar") statusEl.value = "Trenger vikar";
+  });
+
+  document.getElementById("btnSaveEntryEdit").addEventListener("click", () => {
+    const { ansatte, entries } = getState();
+    const entry = pendingNewEntry || entries.find(x => x.id === editingEntryId);
+    if (!entry) return;
+
+    const newAnsatt = document.getElementById("emAnsatt").value;
+    entry.ansatt = newAnsatt;
+    const found = ansatte.find(a => a.navn === newAnsatt);
+    if (found && !entry.stilling) entry.stilling = found.stilling || "";
+
+    entry.fra = normalizeTime(document.getElementById("emFra").value);
+    entry.til = normalizeTime(document.getElementById("emTil").value);
+    entry.status = document.getElementById("emStatus").value;
+    entry.vikar = document.getElementById("emVikar").value;
+    entry.aarsak = document.getElementById("emAarsak").value;
+    entry.trinn = document.getElementById("emTrinn").value;
+    entry.notat = document.getElementById("emNotat").value;
+
+    const errEl = document.getElementById("emError");
+    const showErr = (msg) => {
+      if (errEl) { errEl.textContent = msg; errEl.classList.remove("hidden"); }
+    };
+    if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+
+    if (!entry.ansatt) {
+      showErr("Velg hvem som er fraværende før du lagrer.");
+      return;
+    }
+    const startMin = timeToMin(entry.fra);
+    const endMin = timeToMin(entry.til);
+    if (startMin !== null && endMin !== null && endMin <= startMin) {
+      showErr("«Til kl» må være etter «Fra kl».");
+      return;
+    }
+
+    if (entry.vikar) {
+      const conflict = checkVikarConflict(entries, entry);
+      if (conflict) {
+        const ok = confirm(
+          `Konflikt! ${entry.vikar} er allerede satt opp samme dag (${conflict.fra || "?"}–${conflict.til || "?"}${conflict.ansatt ? " for " + conflict.ansatt : ""}).\n\nVil du lagre likevel?`
+        );
+        if (!ok) return;
+      }
+    }
+
+    onSave(pendingNewEntry);
+    close();
+  });
+
+  document.getElementById("btnDeleteEntryModal").addEventListener("click", () => {
+    const { entries } = getState();
+    const entry = entries.find(x => x.id === editingEntryId);
+    if (!entry) return;
+    const desc = `${formatDateNO(entry.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
+    if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
+    onDelete(entry.id);
+    close();
+  });
+
+  document.getElementById("btnCopyNextDayModal")?.addEventListener("click", () => {
+    const { entries } = getState();
+    const entry = entries.find(x => x.id === editingEntryId);
+    if (!entry) return;
+    onCopyNext(entry);
+    close();
+  });
+}
