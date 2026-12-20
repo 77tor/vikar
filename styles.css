@@ -283,6 +283,10 @@ tr.row-new-pending { background: #fff8e1 !important; }
   cursor: pointer;
 }
 
+#vikarTimeModal {
+  z-index: 2000;
+}
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 10px; }
