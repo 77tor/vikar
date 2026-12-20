@@ -94,18 +94,30 @@ export function timeToMin(t) {
 
 // Regner ut bruttotimer (F–G) og 60-min timer (med friminuttrekk for Lærer)
 export function calcHours(entry) {
-  if (entry.status === "Trenger ikke vikar") return { raw: null, net: null };
+  if (entry.status === "Trenger ikke vikar") return { raw: null, net: null, isOverride: false };
+
   const s = timeToMin(entry.fra);
   const e = timeToMin(entry.til);
-  if (s === null || e === null || e <= s) return { raw: null, net: null };
-  const raw = (e - s) / 60;
+  const hasTimes = s !== null && e !== null && e > s;
+  const raw = hasTimes ? (e - s) / 60 : null;
+
+  // Hvis du har overstyrt vikartimene manuelt:
+  if (entry.vikarTimer !== undefined && entry.vikarTimer !== null && String(entry.vikarTimer).trim() !== "") {
+    const manual = Number(String(entry.vikarTimer).replace(",", "."));
+    if (!Number.isNaN(manual) && manual >= 0) {
+      return { raw, net: manual, isOverride: true };
+    }
+  }
+
+  if (raw === null) return { raw: null, net: null, isOverride: false };
+
   let net = raw;
   if (entry.stilling === "Lærer") {
     const lille = Math.max(0, Math.min(e, 10 * 60 + 15) - Math.max(s, 10 * 60));
     const store = Math.max(0, Math.min(e, 11 * 60 + 45) - Math.max(s, 11 * 60));
     net = Math.max(0, raw - (lille + store) / 60);
   }
-  return { raw, net };
+  return { raw, net, isOverride: false };
 }
 
 export function fmtNum(n) {

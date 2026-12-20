@@ -8,6 +8,11 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#1b365d" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -280,6 +285,10 @@
             <label for="emTil">Til kl</label>
             <input type="text" id="emTil" placeholder="13:15" />
           </div>
+          <div class="wv-field wv-span-2">
+            <label for="emVikarTimer">Overstyr vikartimer (valgfri)</label>
+            <input type="text" id="emVikarTimer" placeholder="Auto (la stå tomt for utregning fra kl–kl)" />
+          </div>
           <div class="wv-field">
             <label for="emStatus">Status</label>
             <select id="emStatus">
@@ -316,6 +325,54 @@
         <div style="display:flex; gap:8px;">
           <button id="btnCancelEntryEdit" class="btn">Avbryt</button>
           <button id="btnSaveEntryEdit" class="btn btn-primary">Lagre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- MODAL FOR VALG AV VIKARTIMER -->
+  <div id="vikarTimeModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 id="vikarTimeTitle">Velg vikartimer</h3>
+        <button id="btnCloseVikarTime" class="btn-icon" title="Lukk">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="vt-toolbar">
+          <span class="vt-hint">Klikk på skoletimene vikaren skal ha:</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btnVtSelectAll" class="btn btn-sm">Velg alle</button>
+            <button type="button" id="btnVtClearAll" class="btn btn-sm">Fjern alle</button>
+          </div>
+        </div>
+
+        <div id="vtPeriodList" class="vt-periods"></div>
+
+        <hr class="vt-divider" />
+
+        <div class="vt-hint" style="margin-bottom:6px;">Eller skriv inn eget tidsrom (overstyrer valgte timer over):</div>
+        <div class="wv-grid">
+          <div class="wv-field">
+            <label for="vtFra">Fra kl</label>
+            <input type="text" id="vtFra" placeholder="f.eks. 09:00" />
+          </div>
+          <div class="wv-field">
+            <label for="vtTil">Til kl</label>
+            <input type="text" id="vtTil" placeholder="f.eks. 12:00" />
+          </div>
+        </div>
+
+        <div class="vt-summary">
+          Beregnet (60-min): <strong id="vtSumText">0,00 t</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="btnVtResetAuto" class="btn">Tilbakestill til Auto</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnCancelVikarTime" class="btn">Avbryt</button>
+          <button type="button" id="btnApplyVikarTime" class="btn btn-primary">Bruk timer</button>
         </div>
       </div>
     </div>

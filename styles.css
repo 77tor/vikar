@@ -201,6 +201,88 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .modal-error { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--row-need); color: #b42318; font-size: 12px; font-weight: 600; border: 1px solid #f0b8bc; }
 .modal-error.hidden { display: none; }
 
+/* ===== OVERSTYR VIKARTIMER ===== */
+.f-vikartimer {
+  width: 58px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.f-vikartimer.is-override {
+  font-weight: 700;
+  color: #1b365d;
+  border-color: #4f7ab8;
+  background: #eef4fc;
+}
+
+/* ===== TIME-MODAL FOR VIKARER ===== */
+.vt-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.vt-hint {
+  font-size: 13px;
+  color: #57606a;
+}
+.btn-sm {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.vt-periods {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vt-period-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.vt-period-btn:hover {
+  background: #f4f6f9;
+}
+.vt-period-btn.selected {
+  background: #e6f0fa;
+  border-color: #1b365d;
+  color: #1b365d;
+  font-weight: 600;
+}
+.vt-period-meta {
+  font-size: 12px;
+  color: #57606a;
+  font-variant-numeric: tabular-nums;
+}
+.vt-period-btn.selected .vt-period-meta {
+  color: #1b365d;
+}
+.vt-divider {
+  border: none;
+  border-top: 1px solid #e1e4e8;
+  margin: 14px 0;
+}
+.vt-summary {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: #f4f6f9;
+  border-radius: 6px;
+  text-align: right;
+  font-size: 15px;
+  color: #1b365d;
+}
+.f-vikartimer, #emVikarTimer, .wv-vikartimer {
+  cursor: pointer;
+}
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 10px; }

@@ -1,4 +1,13 @@
 import {
+  initCalendarFilters,
+  initEntryEditModal,
+  initHamburgerMenu,
+  initPrintModal,
+  initVikarTimeModal,
+  openEntryEditModal,
+  openVikarTimeModal
+} from "./js/modals.js";
+import {
   ARSAKER,
   TRINN_VALG,
   buildCalendarRows,
@@ -20,13 +29,6 @@ import {
   saveEntriesToStorage,
   saveListsToStorage
 } from "./js/storage.js";
-import {
-  initCalendarFilters,
-  initEntryEditModal,
-  initHamburgerMenu,
-  initPrintModal,
-  openEntryEditModal
-} from "./js/modals.js";
 
 // --- Tilstand ---
 let currentYear = 2027;
@@ -271,7 +273,12 @@ function renderKalender() {
           <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
           <td>${buildSelect(sortedVikarNavn, entry.vikar || "", "vikar")}</td>
           <td class="num">${fmtNum(raw)}</td>
-          <td class="num">${fmtNum(net)}</td>
+          <td class="num">
+            <input type="text" class="f-vikartimer ${calcHours(entry).isOverride ? "is-override" : ""}"
+              value="${escapeHtml(entry.vikarTimer ?? "")}"
+              placeholder="${fmtNum(net)}"
+              title="La stå tomt for automatisk utregning, eller skriv inn vikartimer for å overstyre" />
+          </td>
           <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
           <td><input type="text" class="f-notat" value="${escapeHtml(entry.notat || cal.specialNote || "")}" /></td>
         `;
@@ -364,6 +371,20 @@ function renderKalender() {
           e.notat = ev.target.value;
           saveEntries();
         });
+
+tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.vikarTimer = ev.target.value.trim().replace(",", ".");
+          saveEntries(); renderAll();
+        });
+tr.querySelector(".f-vikartimer").addEventListener("click", () => {
+        openVikarTimeModal(cal.dato, (val) => {
+          const e = ensureEntry();
+          e.vikarTimer = val;
+          saveEntries();
+          renderAll();
+        });
+      });
 
         tr.querySelector(".btn-dup").addEventListener("click", () => {
           entries.push({
@@ -580,6 +601,10 @@ function renderWeekView() {
               <label>Til kl</label>
               <input type="text" class="wv-til" value="${escapeHtml(entry.til || "")}" placeholder="13:15" />
             </div>
+<div class="wv-field">
+              <label>Overstyr vikartimer</label>
+              <input type="text" class="wv-vikartimer" value="${escapeHtml(entry.vikarTimer ?? "")}" placeholder="Auto" />
+            </div>
             <div class="wv-field">
               <label>Status</label>
               ${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}
@@ -654,6 +679,17 @@ function renderWeekView() {
           entry.notat = ev.target.value;
           saveEntries();
         });
+item.querySelector(".wv-vikartimer").addEventListener("change", (ev) => {
+          entry.vikarTimer = ev.target.value.trim().replace(",", ".");
+          saveEntries(); renderAll();
+        });
+item.querySelector(".wv-vikartimer").addEventListener("click", () => {
+        openVikarTimeModal(cal.dato, (val) => {
+          entry.vikarTimer = val;
+          saveEntries();
+          renderAll();
+        });
+      });
         item.querySelector(".btn-del").addEventListener("click", () => {
           const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
           if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
@@ -1125,4 +1161,5 @@ initEntryEditModal(getState, {
   },
   onCopyNext: (entry) => copyEntryToNextDay(entry)
 });
+initVikarTimeModal();
 initStorage(loadData);

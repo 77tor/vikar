@@ -233,6 +233,15 @@ export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
   ansattSel.value = entry.ansatt || "";
   document.getElementById("emFra").value = entry.fra || "";
   document.getElementById("emTil").value = entry.til || "";
+const vtEl = document.getElementById("emVikarTimer");
+  if (vtEl) {
+    vtEl.value = entry.vikarTimer ?? "";
+    vtEl.onclick = () => {
+      openVikarTimeModal(entry.dato, (val) => {
+        vtEl.value = val;
+      });
+    };
+  }
   document.getElementById("emStatus").value = entry.status || "";
   vikarSel.value = entry.vikar || "";
   aarsakSel.value = entry.aarsak || "";
@@ -277,6 +286,8 @@ export function initEntryEditModal(getState, { onSave, onDelete, onCopyNext }) {
 
     entry.fra = normalizeTime(document.getElementById("emFra").value);
     entry.til = normalizeTime(document.getElementById("emTil").value);
+const vtEl = document.getElementById("emVikarTimer");
+    entry.vikarTimer = vtEl ? vtEl.value.trim().replace(",", ".") : "";
     entry.status = document.getElementById("emStatus").value;
     entry.vikar = document.getElementById("emVikar").value;
     entry.aarsak = document.getElementById("emAarsak").value;
@@ -329,6 +340,141 @@ export function initEntryEditModal(getState, { onSave, onDelete, onCopyNext }) {
     const entry = entries.find(x => x.id === editingEntryId);
     if (!entry) return;
     onCopyNext(entry);
+    close();
+  });
+}
+
+// --- Modal for valg av vikartimer (60-minutterstimer) ---
+const SCHOOL_PERIODS_MON = [
+  { nr: 1, fra: "08:30", til: "09:15", hrs: 0.75 },
+  { nr: 2, fra: "09:15", til: "10:00", hrs: 0.75 },
+  { nr: 3, fra: "10:15", til: "11:00", hrs: 0.75 },
+  { nr: 4, fra: "11:45", til: "12:30", hrs: 0.75 },
+  { nr: 5, fra: "12:30", til: "13:30", hrs: 1.0 }
+];
+
+const SCHOOL_PERIODS_OTHER = [
+  { nr: 1, fra: "08:30", til: "09:15", hrs: 0.75 },
+  { nr: 2, fra: "09:15", til: "10:00", hrs: 0.75 },
+  { nr: 3, fra: "10:15", til: "11:00", hrs: 0.75 },
+  { nr: 4, fra: "11:45", til: "12:30", hrs: 0.75 },
+  { nr: 5, fra: "12:30", til: "13:15", hrs: 0.75 }
+];
+
+let vtCallback = null;
+let vtSelectedSet = new Set();
+let vtCurrentPeriods = [];
+
+function calcVikarModalSum() {
+  const fraRaw = normalizeTime(document.getElementById("vtFra").value);
+  const tilRaw = normalizeTime(document.getElementById("vtTil").value);
+  const s = timeToMin(fraRaw);
+  const e = timeToMin(tilRaw);
+
+  // Hvis eget Fra–Til er fylt ut, beregn 60-min timer (med friminuttrekk)
+  if (s !== null && e !== null && e > s) {
+    const raw = (e - s) / 60;
+    const lille = Math.max(0, Math.min(e, 10 * 60 + 15) - Math.max(s, 10 * 60));
+    const store = Math.max(0, Math.min(e, 11 * 60 + 45) - Math.max(s, 11 * 60));
+    return Math.max(0, raw - (lille + store) / 60);
+  }
+
+  // Ellers summer valgte skoletimer
+  return vtCurrentPeriods
+    .filter(p => vtSelectedSet.has(p.nr))
+    .reduce((sum, p) => sum + p.hrs, 0);
+}
+
+function updateVtSumUI() {
+  const sum = calcVikarModalSum();
+  document.getElementById("vtSumText").textContent = `${fmtNum(sum)} t`;
+}
+
+export function openVikarTimeModal(datoISO, onApply) {
+  const modal = document.getElementById("vikarTimeModal");
+  if (!modal) return;
+
+  const d = new Date(datoISO);
+  const isMonday = d.getDay() === 1;
+  vtCurrentPeriods = isMonday ? SCHOOL_PERIODS_MON : SCHOOL_PERIODS_OTHER;
+  vtSelectedSet = new Set();
+  vtCallback = onApply;
+
+  const dagNavn = isMonday ? "mandag" : ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"][d.getDay()];
+  document.getElementById("vikarTimeTitle").textContent = `Vikartimer – ${dagNavn} ${formatDateNO(datoISO)}`;
+  document.getElementById("vtFra").value = "";
+  document.getElementById("vtTil").value = "";
+
+  const listEl = document.getElementById("vtPeriodList");
+  listEl.innerHTML = "";
+  vtCurrentPeriods.forEach(p => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "vt-period-btn";
+    btn.dataset.nr = p.nr;
+    btn.innerHTML = `
+      <span>${p.nr}. time (${p.fra}–${p.til})</span>
+      <span class="vt-period-meta">${fmtNum(p.hrs)} t</span>
+    `;
+    btn.addEventListener("click", () => {
+      if (vtSelectedSet.has(p.nr)) {
+        vtSelectedSet.delete(p.nr);
+        btn.classList.remove("selected");
+      } else {
+        vtSelectedSet.add(p.nr);
+        btn.classList.add("selected");
+      }
+      // Nullstill egendefinert Fra–Til når brukeren klikker på skoletimer
+      document.getElementById("vtFra").value = "";
+      document.getElementById("vtTil").value = "";
+      updateVtSumUI();
+    });
+    listEl.appendChild(btn);
+  });
+
+  updateVtSumUI();
+  modal.classList.remove("hidden");
+}
+
+export function initVikarTimeModal() {
+  const modal = document.getElementById("vikarTimeModal");
+  if (!modal) return;
+
+  const close = () => {
+    modal.classList.add("hidden");
+    vtCallback = null;
+  };
+
+  document.getElementById("btnCloseVikarTime")?.addEventListener("click", close);
+  document.getElementById("btnCancelVikarTime")?.addEventListener("click", close);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
+
+  document.getElementById("btnVtSelectAll")?.addEventListener("click", () => {
+    vtCurrentPeriods.forEach(p => vtSelectedSet.add(p.nr));
+    document.querySelectorAll("#vtPeriodList .vt-period-btn").forEach(b => b.classList.add("selected"));
+    document.getElementById("vtFra").value = "";
+    document.getElementById("vtTil").value = "";
+    updateVtSumUI();
+  });
+
+  document.getElementById("btnVtClearAll")?.addEventListener("click", () => {
+    vtSelectedSet.clear();
+    document.querySelectorAll("#vtPeriodList .vt-period-btn").forEach(b => b.classList.remove("selected"));
+    updateVtSumUI();
+  });
+
+  ["vtFra", "vtTil"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", updateVtSumUI);
+  });
+
+  document.getElementById("btnVtResetAuto")?.addEventListener("click", () => {
+    if (vtCallback) vtCallback("");
+    close();
+  });
+
+  document.getElementById("btnApplyVikarTime")?.addEventListener("click", () => {
+    const sum = calcVikarModalSum();
+    if (vtCallback) vtCallback(sum > 0 ? sum.toFixed(2) : "");
     close();
   });
 }
