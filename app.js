@@ -1379,11 +1379,15 @@ function renderWeekView() {
             row.classList.add("row-unsure");
           }
 
-          let badgeText = entry.status || "Ikke satt";
+let badgeText = entry.status || "Ikke satt";
           if (entry.vikar) badgeText = `Vikar: ${entry.vikar}`;
+          const timeText = [entry.fra, entry.til].filter(Boolean).join("–");
 
           row.innerHTML = `
-            <div class="wv-simple-main">${entry.ansatt || "(Velg ansatt)"}</div>
+            <div class="wv-simple-left">
+              <div class="wv-simple-main">${entry.ansatt || "(Velg ansatt)"}</div>
+              ${timeText ? `<div class="wv-simple-time">${timeText}</div>` : ""}
+            </div>
             <div class="wv-simple-status">${badgeText}</div>
           `;
           row.addEventListener("click", () => openEntryEditModal(entry.id));

@@ -292,6 +292,17 @@ tr.same-day-sub td.col-repeat { color: rgba(0, 0, 0, 0.30); }
   background: #ffebe9;
 }
 
+.wv-simple-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wv-simple-time {
+  font-size: 12px;
+  color: #57606a;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ===== UTSKRIFT ===== */
 @media print {
   .topbar, .tabs, .sub-tabs, #btnPrintVikarer, .btn-icon { display: none !important; }
