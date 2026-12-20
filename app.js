@@ -19,6 +19,7 @@ let selectedVikarTab = null; // null = velger første vikar automatisk, "__ALL__
 let selectedWeekView = null; // husker valgt ukenummer i Uke-visning
 let weekViewMode = "simple"; // "simple" eller "advanced"
 let editingEntryId = null;
+let pendingNewEntry = null; // holder nytt fravær til du trykker Lagre
 let selectedAnsattTab = "__SUMMARY__"; // "__SUMMARY__" = Oppsummering & diagram, ellers ansattens navn
 
 const ALLOWED_EMAILS = [
@@ -27,6 +28,17 @@ const ALLOWED_EMAILS = [
 ];
 
 let auth = null;
+
+
+const TRINN_VALG = [
+  "",
+  "1. trinn",
+  "2. trinn",
+  "3. trinn",
+  "1.tr.-ass.",
+  "2.tr.-ass.",
+  "3.tr.-ass."
+];
 
 async function initStorage() {
   const loginScreen = document.getElementById("loginScreen");
@@ -412,7 +424,7 @@ const trashSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" st
           <td>${buildSelect(["Lærer", "Fagarbeider", "Skoleadmin"], entry.stilling || "", "stilling")}</td>
           <td class="center"><input type="text" class="f-fra" value="${entry.fra || ""}" placeholder="${defaultFra}" /></td>
           <td class="center"><input type="text" class="f-til" value="${entry.til || ""}" placeholder="${defaultTil}" /></td>
-          <td class="center"><input type="text" class="f-trinn" value="${entry.trinn || ""}" placeholder="Trinn" /></td>
+          <td class="center">${buildSelect(TRINN_VALG, entry.trinn || "", "trinn")}</td>
           <td>${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}</td>
           <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
           <td>${buildSelect(vikarer.map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb")), entry.vikar || "", "vikar")}</td>
@@ -498,7 +510,7 @@ tr.querySelector(".f-fra").addEventListener("change", (ev) => {
         tr.querySelector(".f-fra").addEventListener("keydown", (ev) => handleTimeEnter(ev, "fra"));
         tr.querySelector(".f-til").addEventListener("keydown", (ev) => handleTimeEnter(ev, "til"));
 
-        tr.querySelector(".f-trinn").addEventListener("change", (ev) => {
+tr.querySelector('[data-field="trinn"]').addEventListener("change", (ev) => {
           const e = ensureEntry();
           e.trinn = ev.target.value;
           saveEntries();
@@ -1339,18 +1351,26 @@ function renderWeekView() {
       </div>
       <button class="btn wv-add-btn" title="Legg til fravær">＋ Ny</button>
     `;
-    header.querySelector(".wv-add-btn").addEventListener("click", () => {
+
+header.querySelector(".wv-add-btn").addEventListener("click", () => {
       const isMonday = (cal.dag || "").toLowerCase().startsWith("man");
       const newEntry = {
         id: crypto.randomUUID(), dato: cal.dato,
         ansatt: "", stilling: "", fra: "08:30", til: isMonday ? "13:30" : "13:15",
         trinn: "", aarsak: "", status: "Trenger vikar", vikar: "", timeplan: "", notat: ""
       };
-      entries.push(newEntry);
-      saveEntries();
-      renderAll();
-      if (weekViewMode === "simple") openEntryEditModal(newEntry.id);
+      if (weekViewMode === "simple") {
+        // I Enkel-modus: åpne modal uten å lagre eller vise i listen ennå
+        openEntryEditModal(null, newEntry);
+      } else {
+        // I Avansert-modus: legg rett inn i listen for direkteredigering
+        entries.push(newEntry);
+        saveEntries();
+        renderAll();
+      }
     });
+
+
     card.appendChild(header);
 
     if (dayEntries.length === 0) {
@@ -1432,9 +1452,9 @@ let badgeText = entry.status || "Ikke satt";
               <label>Årsak</label>
               ${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}
             </div>
-            <div class="wv-field">
+<div class="wv-field">
               <label>Trinn</label>
-              <input type="text" class="wv-trinn" value="${entry.trinn || ""}" placeholder="Trinn" />
+              ${buildSelect(TRINN_VALG, entry.trinn || "", "trinn")}
             </div>
             <div class="wv-field wv-span-2">
               <label>Notat</label>
@@ -1475,7 +1495,7 @@ let badgeText = entry.status || "Ikke satt";
           entry.til = normalizeTime(ev.target.value);
           saveEntries(); renderAll();
         });
-        item.querySelector(".wv-trinn").addEventListener("change", (ev) => {
+item.querySelector('[data-field="trinn"]').addEventListener("change", (ev) => {
           entry.trinn = ev.target.value;
           saveEntries();
         });
@@ -1504,14 +1524,24 @@ let badgeText = entry.status || "Ikke satt";
   `;
 }
 
+
 // --- Modal for redigering av enkeltfravær ---
-function openEntryEditModal(entryId) {
+function openEntryEditModal(entryId, newEntryDraft = null) {
   const modal = document.getElementById("entryEditModal");
-  const entry = entries.find(x => x.id === entryId);
+  const isNew = Boolean(newEntryDraft);
+  const entry = isNew ? newEntryDraft : entries.find(x => x.id === entryId);
   if (!modal || !entry) return;
 
-  editingEntryId = entryId;
-  document.getElementById("entryEditTitle").textContent = `Fravær – ${formatDateNO(entry.dato)}`;
+  editingEntryId = isNew ? null : entryId;
+  pendingNewEntry = isNew ? newEntryDraft : null;
+
+  document.getElementById("entryEditTitle").textContent = isNew
+    ? `Nytt fravær – ${formatDateNO(entry.dato)}`
+    : `Fravær – ${formatDateNO(entry.dato)}`;
+
+  // Skjul Slett-knappen når det er en helt ny oppføring som ikke er lagret ennå
+  const btnDel = document.getElementById("btnDeleteEntryModal");
+  if (btnDel) btnDel.style.visibility = isNew ? "hidden" : "visible";
 
   const ansattSel = document.getElementById("emAnsatt");
   const vikarSel = document.getElementById("emVikar");
@@ -1523,6 +1553,10 @@ function openEntryEditModal(entryId) {
   ansattSel.innerHTML = `<option value=""></option>` + sortedAnsatte.map(n => `<option value="${n}">${n}</option>`).join("");
   vikarSel.innerHTML = `<option value=""></option>` + sortedVikarer.map(n => `<option value="${n}">${n}</option>`).join("");
   aarsakSel.innerHTML = ARSAKER.map(a => `<option value="${a}">${a}</option>`).join("");
+
+const trinnSel = document.getElementById("emTrinn");
+  trinnSel.innerHTML = TRINN_VALG.map(t => `<option value="${t}">${t}</option>`).join("");
+
 
   ansattSel.value = entry.ansatt || "";
   document.getElementById("emFra").value = entry.fra || "";
@@ -1543,6 +1577,7 @@ function initEntryEditModal() {
   const close = () => {
     modal.classList.add("hidden");
     editingEntryId = null;
+    pendingNewEntry = null;
   };
 
   document.getElementById("btnCloseEntryEdit").addEventListener("click", close);
@@ -1556,7 +1591,7 @@ function initEntryEditModal() {
   });
 
   document.getElementById("btnSaveEntryEdit").addEventListener("click", () => {
-    const entry = entries.find(x => x.id === editingEntryId);
+    const entry = pendingNewEntry || entries.find(x => x.id === editingEntryId);
     if (!entry) return;
 
     const newAnsatt = document.getElementById("emAnsatt").value;
@@ -1571,6 +1606,11 @@ function initEntryEditModal() {
     entry.aarsak = document.getElementById("emAarsak").value;
     entry.trinn = document.getElementById("emTrinn").value;
     entry.notat = document.getElementById("emNotat").value;
+
+    // Legg først til i entries hvis dette er en ny oppføring
+    if (pendingNewEntry) {
+      entries.push(pendingNewEntry);
+    }
 
     saveEntries();
     renderAll();

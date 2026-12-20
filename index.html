@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fravær og Vikar</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
   <link rel="stylesheet" href="styles.css" />
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <!-- INNLOGGINGSSKJERM -->
@@ -18,11 +19,13 @@
     </div>
   </div>
 
-<header class="topbar">
+  <header class="topbar">
     <div class="topbar-left">
-      <h1>FRAVÆR OG VIKAR <span id="headerYear">2027</span></h1>
-      <p id="statusBadge" class="badge">Lokal lagring (localStorage)</p>
+      <img src="favicon.svg" alt="Logo" class="topbar-logo" />
+      <h1 class="topbar-title">FRAVÆR OG VIKAR <span id="headerYear">2027</span></h1>
+      <span id="statusBadge" class="badge">Lokal lagring</span>
     </div>
+
     <div class="topbar-right">
       <div class="menu-wrap">
         <button id="btnMenuToggle" class="btn-hamburger" aria-label="Åpne meny" title="Meny">
@@ -273,9 +276,9 @@
           <label for="emAarsak">Årsak</label>
           <select id="emAarsak"></select>
         </div>
-        <div class="wv-field">
+<div class="wv-field">
           <label for="emTrinn">Trinn</label>
-          <input type="text" id="emTrinn" placeholder="Trinn" />
+          <select id="emTrinn"></select>
         </div>
         <div class="wv-field wv-span-2">
           <label for="emNotat">Notat</label>
