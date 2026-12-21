@@ -1,3 +1,5 @@
+import { getEmployeeDayPeriods, calcEmployeeDayHours } from "./schedules.js";
+
 import {
   ARSAKER,
   TRINN_VALG,
@@ -233,15 +235,18 @@ export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
   ansattSel.value = entry.ansatt || "";
   document.getElementById("emFra").value = entry.fra || "";
   document.getElementById("emTil").value = entry.til || "";
-const vtEl = document.getElementById("emVikarTimer");
+
+  const vtEl = document.getElementById("emVikarTimer");
   if (vtEl) {
     vtEl.value = entry.vikarTimer ?? "";
     vtEl.onclick = () => {
+      const valgtAnsatt = document.getElementById("emAnsatt")?.value || entry.ansatt || "";
       openVikarTimeModal(entry.dato, (val) => {
         vtEl.value = val;
-      });
+      }, valgtAnsatt);
     };
   }
+
   document.getElementById("emStatus").value = entry.status || "";
   vikarSel.value = entry.vikar || "";
   aarsakSel.value = entry.aarsak || "";
@@ -286,8 +291,16 @@ export function initEntryEditModal(getState, { onSave, onDelete, onCopyNext }) {
 
     entry.fra = normalizeTime(document.getElementById("emFra").value);
     entry.til = normalizeTime(document.getElementById("emTil").value);
-const vtEl = document.getElementById("emVikarTimer");
+    const vtEl = document.getElementById("emVikarTimer");
     entry.vikarTimer = vtEl ? vtEl.value.trim().replace(",", ".") : "";
+
+    // Hvis feltet er tomt, hent automatisk fra js/schedules.js og lås det på registreringen
+    // (ingen tilbakevirkende kraft hvis planen endres senere i året)
+    if (!entry.vikarTimer && entry.ansatt && entry.dato) {
+      const autoHours = calcEmployeeDayHours(entry.ansatt, entry.dato);
+      entry.vikarTimer = autoHours.toFixed(2);
+    }
+
     entry.status = document.getElementById("emStatus").value;
     entry.vikar = document.getElementById("emVikar").value;
     entry.aarsak = document.getElementById("emAarsak").value;
@@ -345,22 +358,6 @@ const vtEl = document.getElementById("emVikarTimer");
 }
 
 // --- Modal for valg av vikartimer (60-minutterstimer) ---
-const SCHOOL_PERIODS_MON = [
-  { nr: 1, fra: "08:30", til: "09:15", hrs: 0.75 },
-  { nr: 2, fra: "09:15", til: "10:00", hrs: 0.75 },
-  { nr: 3, fra: "10:15", til: "11:00", hrs: 0.75 },
-  { nr: 4, fra: "11:45", til: "12:30", hrs: 0.75 },
-  { nr: 5, fra: "12:30", til: "13:30", hrs: 1.0 }
-];
-
-const SCHOOL_PERIODS_OTHER = [
-  { nr: 1, fra: "08:30", til: "09:15", hrs: 0.75 },
-  { nr: 2, fra: "09:15", til: "10:00", hrs: 0.75 },
-  { nr: 3, fra: "10:15", til: "11:00", hrs: 0.75 },
-  { nr: 4, fra: "11:45", til: "12:30", hrs: 0.75 },
-  { nr: 5, fra: "12:30", til: "13:15", hrs: 0.75 }
-];
-
 let vtCallback = null;
 let vtSelectedSet = new Set();
 let vtCurrentPeriods = [];
@@ -390,32 +387,43 @@ function updateVtSumUI() {
   document.getElementById("vtSumText").textContent = `${fmtNum(sum)} t`;
 }
 
-export function openVikarTimeModal(datoISO, onApply) {
+export function openVikarTimeModal(datoISO, onApply, ansattNavn = "") {
   const modal = document.getElementById("vikarTimeModal");
   if (!modal) return;
 
-  const d = new Date(datoISO);
-  const isMonday = d.getDay() === 1;
-  vtCurrentPeriods = isMonday ? SCHOOL_PERIODS_MON : SCHOOL_PERIODS_OTHER;
+  const [y, m, day] = String(datoISO).split("-").map(Number);
+  const d = new Date(y, (m || 1) - 1, day || 1);
+  const weekday = d.getDay();
+
+  // Henter den ansattes egne timer fra js/schedules.js
+  vtCurrentPeriods = getEmployeeDayPeriods(ansattNavn, datoISO);
   vtSelectedSet = new Set();
   vtCallback = onApply;
 
-  const dagNavn = isMonday ? "mandag" : ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"][d.getDay()];
-  document.getElementById("vikarTimeTitle").textContent = `Vikartimer – ${dagNavn} ${formatDateNO(datoISO)}`;
+  const dagNavn = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"][weekday];
+  const tittelEkstra = ansattNavn ? ` (${ansattNavn})` : "";
+  document.getElementById("vikarTimeTitle").textContent = `Vikartimer – ${dagNavn} ${formatDateNO(datoISO)}${tittelEkstra}`;
   document.getElementById("vtFra").value = "";
   document.getElementById("vtTil").value = "";
 
   const listEl = document.getElementById("vtPeriodList");
   listEl.innerHTML = "";
+
   vtCurrentPeriods.forEach(p => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "vt-period-btn";
     btn.dataset.nr = p.nr;
+
+    const label = p.min === 0
+      ? `${p.nr}. time (${p.fra}–${p.til}) – Fritime`
+      : `${p.nr}. time (${p.fra}–${p.til})`;
+
     btn.innerHTML = `
-      <span>${p.nr}. time (${p.fra}–${p.til})</span>
+      <span>${label}</span>
       <span class="vt-period-meta">${fmtNum(p.hrs)} t</span>
     `;
+
     btn.addEventListener("click", () => {
       if (vtSelectedSet.has(p.nr)) {
         vtSelectedSet.delete(p.nr);

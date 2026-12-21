@@ -30,6 +30,7 @@ import {
   saveListsToStorage
 } from "./js/storage.js";
 
+import { calcEmployeeDayHours, getEmployeeDayStartEnd } from "./js/schedules.js";
 // --- Tilstand ---
 let currentYear = 2027;
 let ansatte = [];
@@ -296,16 +297,25 @@ function renderKalender() {
           return entry;
         };
 
-        tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
-          const e = ensureEntry();
-          e.ansatt = ev.target.value;
-          const found = ansatte.find(a => a.navn === e.ansatt);
-          if (found) {
-            e.stilling = found.stilling || e.stilling;
-            e.trinn = found.trinn || e.trinn;
-          }
-          saveEntries(); renderAll();
-        });
+tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
+       const e = ensureEntry();
+       e.ansatt = ev.target.value;
+       const found = ansatte.find(a => a.navn === e.ansatt);
+       if (found) {
+         e.stilling = found.stilling || e.stilling;
+         e.trinn = found.trinn || e.trinn;
+       }
+       // Fyll ut Fra kl, Til kl og vikartimer automatisk fra timeplanen (låses fast, ingen tilbakevirkende kraft)
+       if (e.ansatt && e.dato) {
+         const { fra, til } = getEmployeeDayStartEnd(e.ansatt, e.dato);
+         if (!e.fra && fra) e.fra = fra;
+         if (!e.til && til) e.til = til;
+         if (!e.vikarTimer) {
+           e.vikarTimer = calcEmployeeDayHours(e.ansatt, e.dato).toFixed(2);
+         }
+       }
+       saveEntries(); renderAll();
+     });
 
         ["stilling", "aarsak", "status", "timeplan"].forEach(f => {
           tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
@@ -378,13 +388,13 @@ tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
           saveEntries(); renderAll();
         });
 tr.querySelector(".f-vikartimer").addEventListener("click", () => {
-        openVikarTimeModal(cal.dato, (val) => {
           const e = ensureEntry();
-          e.vikarTimer = val;
-          saveEntries();
-          renderAll();
+          openVikarTimeModal(cal.dato, (val) => {
+            e.vikarTimer = val;
+            saveEntries();
+            renderAll();
+          }, e.ansatt);
         });
-      });
 
         tr.querySelector(".btn-dup").addEventListener("click", () => {
           entries.push({
@@ -629,12 +639,15 @@ function renderWeekView() {
           ${net !== null ? `<div class="wv-hours">Total (60-min): ${fmtNum(net)} t</div>` : ""}
         `;
 
-        item.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
+item.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
           entry.ansatt = ev.target.value;
           const found = ansatte.find(a => a.navn === entry.ansatt);
           if (found) {
             entry.stilling = found.stilling || entry.stilling;
             entry.trinn = found.trinn || entry.trinn;
+          }
+          if (entry.ansatt && entry.dato && !entry.vikarTimer) {
+            entry.vikarTimer = calcEmployeeDayHours(entry.ansatt, entry.dato).toFixed(2);
           }
           saveEntries(); renderAll();
         });
@@ -684,12 +697,13 @@ item.querySelector(".wv-vikartimer").addEventListener("change", (ev) => {
           saveEntries(); renderAll();
         });
 item.querySelector(".wv-vikartimer").addEventListener("click", () => {
-        openVikarTimeModal(cal.dato, (val) => {
-          entry.vikarTimer = val;
-          saveEntries();
-          renderAll();
+          openVikarTimeModal(cal.dato, (val) => {
+            entry.vikarTimer = val;
+            saveEntries();
+            renderAll();
+          }, entry.ansatt);
         });
-      });
+
         item.querySelector(".btn-del").addEventListener("click", () => {
           const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
           if (!confirm(`Er du sikker på at du vil slette fraværsraden (${desc})?`)) return;
