@@ -1,4 +1,5 @@
 import {
+  initBulkAbsenceModal,
   initCalendarFilters,
   initEntryEditModal,
   initHamburgerMenu,
@@ -7,9 +8,13 @@ import {
   openEntryEditModal,
   openVikarTimeModal
 } from "./js/modals.js";
+
 import {
   ARSAKER,
   TRINN_VALG,
+  STILLING_VALG,
+  isAndreTimerStilling,
+  isOvertidStilling,
   buildCalendarRows,
   buildSelect,
   calcHours,
@@ -21,6 +26,7 @@ import {
   showToast,
   toISO
 } from "./js/utils.js";
+
 import {
   initExports,
   initImportJson,
@@ -114,6 +120,7 @@ function renderAll() {
   renderFravaer();
   renderAnsatte();
   renderVikarer();
+  renderAnsattTimeliste(); // <-- Ny linje
   updateWeekNeedBadge();
 }
 
@@ -134,9 +141,22 @@ function renderKalender() {
     else weeks.push({ uke: cal.uke, days: [cal] });
   });
 
+const STILLING_VALG = [
+  "Lærer",
+  "Lærer - IKKE undervisning",
+  "Lærer - overtid 50%",
+  "Lærer - overtid 100%",
+  "Lærer - overtid 133%",
+  "Fagarbeider",
+  "Fagarbeider - overtid 50%",
+  "Fagarbeider - overtid 100%",
+  "Skoleadmin"
+];
+
   const trashSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
-  const sortedAnsattNavn = ansatte.map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const sortedAnsattNavn = [...ansatte.map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb")), "EKSTRA TIMER"];
   const sortedVikarNavn = vikarer.map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb"));
+  const sortedAllNavn = [...new Set([...sortedVikarNavn, ...ansatte.map(a => a.navn)])].sort((a, b) => a.localeCompare(b, "nb"));
 
   weeks.forEach((week, wIdx) => {
     const firstDate = week.days[0].dato;
@@ -178,7 +198,7 @@ function renderKalender() {
       cTr.title = "Klikk for å utvide uken";
       cTr.innerHTML = `
         <td class="center">${week.uke}</td>
-        <td colspan="15">
+        <td colspan="16">
           <span class="week-toggle-icon">▸</span>
           Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)})
           · ${weekEntriesCount} oppdrag · ${fmtNum(weekHours)} t
@@ -199,7 +219,7 @@ function renderKalender() {
       hTr.title = "Klikk for å minimere uken igjen";
       hTr.innerHTML = `
         <td class="center">${week.uke}</td>
-        <td colspan="15">
+        <td colspan="16">
           <span class="week-toggle-icon">▾</span>
           Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)}) – klikk her for å minimere uken
         </td>
@@ -257,6 +277,26 @@ function renderKalender() {
         isFirstRowOfWeek = false;
         if (cal.uke % 2 === 0) tr.classList.add("week-alt");
 
+const isAndreKategori = isAndreTimerStilling(entry.stilling);
+const isOvertid = isOvertidStilling(entry.stilling);
+
+// For Fagarbeider, Lærer - IKKE undervisning og Skoleadmin:
+// Alle timer (raw) vises i "Andre timer", og "Total (60-min)" holdes blank/0
+const displayTotal = isAndreKategori ? "" : (entry.vikarTimer ?? "");
+const displayTotalPlaceholder = isAndreKategori ? "0,00" : fmtNum(net);
+const displayAndre =
+  entry.andreTimer !== undefined && entry.andreTimer !== ""
+    ? entry.andreTimer
+    : (isAndreKategori && raw !== null ? raw.toFixed(2) : "");
+
+// Rød farge og forklaringsboble på overtid
+const overtidStyle = isOvertid
+  ? 'style="color:#b42318; font-weight:700; border-color:#f04438; background:#fef3f2;"'
+  : "";
+const overtidTooltip = isOvertid
+  ? `Overtid registrert (${entry.stilling}) – husk riktig lønnskode i lønnssystemet!`
+  : "La stå tomt for automatisk utregning, eller skriv inn vikartimer for å overstyre";
+
         tr.innerHTML = `
           <td class="center row-actions" style="white-space:nowrap">
             <button class="btn-icon btn-dup" title="Legg til ny rad på samme dag">＋</button>
@@ -266,20 +306,28 @@ function renderKalender() {
           <td class="center col-repeat" style="white-space:nowrap">${formatDateNO(cal.dato)}</td>
           <td class="center col-repeat">${escapeHtml(cal.dag)}</td>
           <td>${buildSelect(sortedAnsattNavn, entry.ansatt || "", "ansatt")}</td>
-          <td>${buildSelect(["Lærer", "Fagarbeider", "Skoleadmin"], entry.stilling || "", "stilling")}</td>
+          <td>${buildSelect(STILLING_VALG, entry.stilling || "", "stilling")}</td>
           <td class="center"><input type="text" class="f-fra" value="${escapeHtml(entry.fra || "")}" placeholder="${defaultFra}" /></td>
           <td class="center"><input type="text" class="f-til" value="${escapeHtml(entry.til || "")}" placeholder="${defaultTil}" /></td>
           <td class="center">${buildSelect(TRINN_VALG, entry.trinn || "", "trinn")}</td>
           <td>${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}</td>
           <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
-          <td>${buildSelect(sortedVikarNavn, entry.vikar || "", "vikar")}</td>
+          <td>${buildSelect(entry.ansatt === "EKSTRA TIMER" ? sortedAllNavn : sortedVikarNavn, entry.vikar || "", "vikar")}</td>
           <td class="num">${fmtNum(raw)}</td>
-          <td class="num">
-            <input type="text" class="f-vikartimer ${calcHours(entry).isOverride ? "is-override" : ""}"
-              value="${escapeHtml(entry.vikarTimer ?? "")}"
-              placeholder="${fmtNum(net)}"
-              title="La stå tomt for automatisk utregning, eller skriv inn vikartimer for å overstyre" />
-          </td>
+<td class="num">
+  <input type="text" class="f-vikartimer ${!isAndreKategori && calcHours(entry).isOverride ? "is-override" : ""}"
+    ${overtidStyle}
+    value="${escapeHtml(displayTotal)}"
+    placeholder="${displayTotalPlaceholder}"
+    title="${escapeHtml(overtidTooltip)}"
+    ${isAndreKategori ? "disabled" : ""} />
+</td>
+<td class="num">
+  <input type="text" class="f-andretimer"
+    value="${escapeHtml(displayAndre)}"
+    placeholder="0,00"
+    title="Timer uten undervisning (ekstra arbeidstid for lærere, fagarbeider eller skoleadmin)" />
+</td>
           <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
           <td><input type="text" class="f-notat" value="${escapeHtml(entry.notat || cal.specialNote || "")}" /></td>
         `;
@@ -289,33 +337,39 @@ function renderKalender() {
             const newE = {
               id: crypto.randomUUID(), dato: cal.dato,
               ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-              aarsak: "", status: "", vikar: "", timeplan: "", notat: ""
+              aarsak: "", status: "", vikar: "", andreTimer: "", timeplan: "", notat: ""
             };
             entries.push(newE);
             return newE;
           }
           return entry;
         };
-
 tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
-       const e = ensureEntry();
-       e.ansatt = ev.target.value;
-       const found = ansatte.find(a => a.navn === e.ansatt);
-       if (found) {
-         e.stilling = found.stilling || e.stilling;
-         e.trinn = found.trinn || e.trinn;
-       }
-       // Fyll ut Fra kl, Til kl og vikartimer automatisk fra timeplanen (låses fast, ingen tilbakevirkende kraft)
-       if (e.ansatt && e.dato) {
-         const { fra, til } = getEmployeeDayStartEnd(e.ansatt, e.dato);
-         if (!e.fra && fra) e.fra = fra;
-         if (!e.til && til) e.til = til;
-         if (!e.vikarTimer) {
-           e.vikarTimer = calcEmployeeDayHours(e.ansatt, e.dato).toFixed(2);
-         }
-       }
-       saveEntries(); renderAll();
-     });
+  const e = ensureEntry();
+  e.ansatt = ev.target.value;
+
+  if (e.ansatt === "EKSTRA TIMER") {
+    e.stilling = "";
+    e.trinn = "";
+    e.status = "Trenger ikke vikar";
+  } else {
+    const found = ansatte.find(a => a.navn === e.ansatt);
+    if (found) {
+      e.stilling = found.stilling || e.stilling;
+      e.trinn = found.trinn || e.trinn;
+    }
+    // Fyll ut Fra kl, Til kl og vikartimer automatisk fra timeplanen (låses fast, ingen tilbakevirkende kraft)
+    if (e.ansatt && e.dato) {
+      const { fra, til } = getEmployeeDayStartEnd(e.ansatt, e.dato);
+      if (!e.fra && fra) e.fra = fra;
+      if (!e.til && til) e.til = til;
+      if (!e.vikarTimer) {
+        e.vikarTimer = calcEmployeeDayHours(e.ansatt, e.dato).toFixed(2);
+      }
+    }
+  }
+  saveEntries(); renderAll();
+});
 
         ["stilling", "aarsak", "status", "timeplan"].forEach(f => {
           tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
@@ -382,12 +436,12 @@ tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
           saveEntries();
         });
 
-tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
+        tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
           const e = ensureEntry();
           e.vikarTimer = ev.target.value.trim().replace(",", ".");
           saveEntries(); renderAll();
         });
-tr.querySelector(".f-vikartimer").addEventListener("click", () => {
+        tr.querySelector(".f-vikartimer").addEventListener("click", () => {
           const e = ensureEntry();
           openVikarTimeModal(cal.dato, (val) => {
             e.vikarTimer = val;
@@ -396,11 +450,18 @@ tr.querySelector(".f-vikartimer").addEventListener("click", () => {
           }, e.ansatt);
         });
 
+        tr.querySelector(".f-andretimer").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.andreTimer = ev.target.value.trim().replace(",", ".");
+          saveEntries();
+          renderAll();
+        });
+
         tr.querySelector(".btn-dup").addEventListener("click", () => {
           entries.push({
             id: crypto.randomUUID(), dato: cal.dato,
             ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-            aarsak: "", status: "", vikar: "", timeplan: "", notat: ""
+            aarsak: "", status: "", vikar: "", andreTimer: "", timeplan: "", notat: ""
           });
           saveEntries(); renderAll();
         });
@@ -646,8 +707,13 @@ item.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
             entry.stilling = found.stilling || entry.stilling;
             entry.trinn = found.trinn || entry.trinn;
           }
-          if (entry.ansatt && entry.dato && !entry.vikarTimer) {
-            entry.vikarTimer = calcEmployeeDayHours(entry.ansatt, entry.dato).toFixed(2);
+          if (entry.ansatt && entry.dato) {
+            const { fra, til } = getEmployeeDayStartEnd(entry.ansatt, entry.dato);
+            if (!entry.fra && fra) entry.fra = fra;
+            if (!entry.til && til) entry.til = til;
+            if (!entry.vikarTimer) {
+              entry.vikarTimer = calcEmployeeDayHours(entry.ansatt, entry.dato).toFixed(2);
+            }
           }
           saveEntries(); renderAll();
         });
@@ -1109,6 +1175,108 @@ function renderVikarer() {
   });
 }
 
+function renderAnsattTimeliste() {
+  const container = document.getElementById("ansattTimelisteBody");
+  const sumBar = document.getElementById("ansattTimelisteSummary");
+  if (!container) return;
+
+  const getPersonNavn = (e) => (e.ansatt === "EKSTRA TIMER" ? e.vikar : e.ansatt);
+
+  // Finn alle rader der det er ført "andreTimer" > 0 på en ansatt/vikar
+  const rowsWithAndreTimer = entries.filter(e => {
+    const t = parseFloat(String(e.andreTimer ?? "").replace(",", "."));
+    const navn = getPersonNavn(e);
+    return navn && !isNaN(t) && t > 0;
+  });
+
+  if (rowsWithAndreTimer.length === 0) {
+    sumBar.innerHTML = `<div>Ansatte med andre timer i ${currentYear}: <strong>0</strong></div><div>Totalt: <strong>0,00</strong> t</div>`;
+    container.innerHTML = `<p style="color:#667085; padding:12px;">Ingen timer registrert ennå. Skriv inn et tall i kolonnen <strong>Andre timer</strong> i kalenderen for å opprette en timeliste automatisk.</p>`;
+    return;
+  }
+
+  // Grupper per ansatt/person
+  const byAnsatt = new Map();
+  let grandTotal = 0;
+
+  rowsWithAndreTimer.forEach(e => {
+    const t = parseFloat(String(e.andreTimer).replace(",", ".")) || 0;
+    const navn = getPersonNavn(e);
+    grandTotal += t;
+    if (!byAnsatt.has(navn)) byAnsatt.set(navn, []);
+    byAnsatt.get(navn).push({ ...e, _timer: t });
+  });
+
+  const sortedNames = Array.from(byAnsatt.keys()).sort((a, b) => a.localeCompare(b, "nb"));
+
+  sumBar.innerHTML = `
+    <div>Ansatte med andre timer i ${currentYear}: <strong>${sortedNames.length}</strong></div>
+    <div>Totalt: <strong>${fmtNum(grandTotal)}</strong> t</div>
+  `;
+
+  container.innerHTML = sortedNames.map(navn => {
+    const list = byAnsatt.get(navn).sort((a, b) => a.dato.localeCompare(b.dato));
+    const sum = list.reduce((acc, x) => acc + x._timer, 0);
+    const ansattInfo = ansatte.find(a => a.navn === navn);
+    const hovedStilling = ansattInfo?.stilling || list[0]?.stilling || "";
+
+    // Regn ut delsum per Stilling / kategori
+    const sumByKategori = new Map();
+    list.forEach(item => {
+      const kat = item.stilling || "Ikke angitt";
+      sumByKategori.set(kat, (sumByKategori.get(kat) || 0) + item._timer);
+    });
+
+    const delsumHtml = Array.from(sumByKategori.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "nb"))
+      .map(([kat, t]) => `
+        <span style="display:inline-block; background:#eef2f6; color:#344054; border-radius:6px; padding:3px 8px; font-size:0.82rem; margin:2px 6px 2px 0;">
+          ${escapeHtml(kat)}: <strong>${fmtNum(t)} t</strong>
+        </span>
+      `).join("");
+
+    const rowsHtml = list.map(item => `
+      <tr>
+        <td class="center" style="white-space:nowrap">${formatDateNO(item.dato)}</td>
+        <td class="center">${escapeHtml(item.fra || "")}${item.fra && item.til ? "–" : ""}${escapeHtml(item.til || "")}</td>
+        <td>${escapeHtml(item.stilling || "Ikke angitt")}</td>
+        <td>${escapeHtml(item.aarsak || (item.ansatt === "EKSTRA TIMER" ? "Ekstra timer" : ""))}</td>
+        <td class="num"><strong>${fmtNum(item._timer)}</strong></td>
+        <td>${escapeHtml(item.notat || "")}</td>
+      </tr>
+    `).join("");
+
+    return `
+      <div class="ansatt-timeliste-card" style="margin-bottom:18px; border:1px solid #d0d5dd; border-radius:8px; overflow:hidden;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#f2f4f7; font-weight:600;">
+          <span>${escapeHtml(navn)} ${hovedStilling ? `<span style="font-weight:400; color:#667085;">(${escapeHtml(hovedStilling)})</span>` : ""}</span>
+          <span>Sum: ${fmtNum(sum)} t</span>
+        </div>
+        <table style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f9fafb; font-size:0.85rem;">
+              <th style="padding:6px 10px;">Dato</th>
+              <th style="padding:6px 10px;">Tid</th>
+              <th style="padding:6px 10px;">Stilling / kategori</th>
+              <th style="padding:6px 10px;">Årsak</th>
+              <th style="padding:6px 10px;" class="num">Timer</th>
+              <th style="padding:6px 10px;">Notat</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+        <div style="padding:8px 14px; background:#f9fafb; border-top:1px solid #eaecf0;">
+          <span style="font-size:0.82rem; color:#667085; margin-right:6px;">Delsum per kategori:</span>
+          ${delsumHtml}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+
 // --- Fanebytte & knapper ---
 document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -1161,6 +1329,14 @@ initCalendarFilters(({ status, trinn, search }) => {
   calFilterTrinn = trinn;
   calFilterSearch = search;
   renderKalender();
+});
+initBulkAbsenceModal(getState, {
+  onBulkSave: (newEntries) => {
+    entries.push(...newEntries);
+    saveEntries();
+    renderAll();
+    showToast(`La inn ${newEntries.length} fraværsdager ✓`);
+  }
 });
 initEntryEditModal(getState, {
   onSave: (newEntry) => {

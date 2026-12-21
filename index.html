@@ -84,6 +84,7 @@
     <button class="tab active" data-tab="kalender">Kalender</button>
     <button class="tab" data-tab="ukevisning">Uke-visning <span id="weekNeedBadge" class="sub-tab-badge hidden">0</span></button>
     <button class="tab" data-tab="oversikt">Timeliste</button>
+    <button class="tab" data-tab="ansatttimeliste">Timeliste ansatte</button>
     <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
     <button class="tab" data-tab="vikarer">Vikarer</button>
@@ -105,7 +106,10 @@
         <span class="legend-item"><i class="dot dot-done"></i> Dekket / Trenger ikke vikar</span>
       </div>
 
-      <div class="filter-bar">
+<div class="filter-bar">
+        <button type="button" id="btnOpenBulkAbsence" class="btn btn-primary" style="margin-right: 6px;">
+          ＋ Langtidsfravær
+        </button>
         <select id="calFilterStatus" class="filter-control">
           <option value="">Alle statuser</option>
           <option value="Trenger vikar">Kun: Trenger vikar</option>
@@ -138,6 +142,7 @@
               <th>Vikar / Lønnskode</th>
               <th>Timer (F–G)</th>
               <th>Total (60-min)</th>
+	      <th>Andre timer</th>
               <th>Lagt inn i Timeplan</th>
               <th>Notat</th>
             </tr>
@@ -204,6 +209,12 @@
       </div>
     </section>
 
+<!-- FANE: TIMELISTE ANSATTE -->
+<section id="tab-ansatttimeliste" class="tab-content">
+  <div class="summary-bar" id="ansattTimelisteSummary"></div>
+  <div id="ansattTimelisteBody"></div>
+</section>
+
     <!-- FANE: VIKARER -->
     <section id="tab-vikarer" class="tab-content">
       <div class="panel-header">
@@ -224,6 +235,8 @@
       </div>
     </section>
   </main>
+
+
 
   <!-- UTSKRIFTS-MODAL -->
   <div id="printModal" class="modal-backdrop hidden">
@@ -377,6 +390,63 @@
       </div>
     </div>
   </div>
+
+<!-- Modal: Før langtidsfravær med uke-faner -->
+<div id="bulkAbsenceModal" class="modal hidden">
+  <div class="modal-content modal-lg" style="max-width: 860px; width: 95%;">
+    <div class="modal-header">
+      <h2>Registrer langtidsfravær</h2>
+      <button type="button" id="btnCloseBulkAbsence" class="btn-icon" aria-label="Lukk">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;">
+        <label>
+          Fraværende
+          <select id="baAnsatt"></select>
+        </label>
+        <label>
+          Fra dato
+          <input type="date" id="baFromDate" />
+        </label>
+        <label>
+          Til dato
+          <input type="date" id="baToDate" />
+        </label>
+        <label>
+          Årsak
+          <select id="baAarsak"></select>
+        </label>
+        <label>
+          Trinn
+          <select id="baTrinn"></select>
+        </label>
+        <label>
+          Notat (valgfritt)
+          <input type="text" id="baNotat" placeholder="F.eks. Sykemelding 100 %" />
+        </label>
+      </div>
+
+      <div id="baError" class="form-error hidden" style="color: #b42318; margin-bottom: 8px; font-weight: 500;"></div>
+
+      <!-- Faner for hver uke i perioden -->
+      <div id="baWeekTabs" class="ba-week-tabs"></div>
+
+      <!-- Dager i valgt uke -->
+      <div id="baWeekBody" class="ba-week-body">
+        <p style="color: #667085; font-size: 0.9rem;">Velg ansatt samt fra- og til-dato for å se ukene.</p>
+      </div>
+    </div>
+
+    <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px;">
+      <span id="baSummary" style="font-size: 0.9rem; color: #344054;"></span>
+      <div>
+        <button type="button" id="btnCancelBulkAbsence" class="btn">Avbryt</button>
+        <button type="button" id="btnSaveBulkAbsence" class="btn btn-primary">Lagre alle dager</button>
+      </div>
+    </div>
+  </div>
+</div>
 
   <div id="toast" class="toast hidden"></div>
   <script type="module" src="app.js"></script>

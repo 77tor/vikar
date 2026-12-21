@@ -1,4 +1,4 @@
-import { getEmployeeDayPeriods, calcEmployeeDayHours } from "./schedules.js";
+import { getEmployeeDayPeriods, calcEmployeeDayHours, getEmployeeDayStartEnd } from "./schedules.js";
 
 import {
   ARSAKER,
@@ -210,9 +210,13 @@ export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
   editingEntryId = isNew ? null : entryId;
   pendingNewEntry = isNew ? newEntryDraft : null;
 
+const [yy, mm, dd] = String(entry.dato).split("-").map(Number);
+  const dObj = new Date(yy, (mm || 1) - 1, dd || 1);
+  const dagNavn = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"][dObj.getDay()];
+
   document.getElementById("entryEditTitle").textContent = isNew
-    ? `Nytt fravær – ${formatDateNO(entry.dato)}`
-    : `Fravær – ${formatDateNO(entry.dato)}`;
+    ? `Nytt fravær – ${dagNavn} ${formatDateNO(entry.dato)}`
+    : `Fravær – ${dagNavn} ${formatDateNO(entry.dato)}`;
 
   const btnDel = document.getElementById("btnDeleteEntryModal");
   if (btnDel) btnDel.style.visibility = isNew ? "hidden" : "visible";
@@ -232,9 +236,18 @@ export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
   aarsakSel.innerHTML = ARSAKER.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
   trinnSel.innerHTML = TRINN_VALG.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
 
-  ansattSel.value = entry.ansatt || "";
+ansattSel.value = entry.ansatt || "";
   document.getElementById("emFra").value = entry.fra || "";
   document.getElementById("emTil").value = entry.til || "";
+
+  ansattSel.onchange = () => {
+    const valgtAnsatt = ansattSel.value;
+    if (valgtAnsatt && entry.dato) {
+      const { fra, til } = getEmployeeDayStartEnd(valgtAnsatt, entry.dato);
+      if (fra) document.getElementById("emFra").value = fra;
+      if (til) document.getElementById("emTil").value = til;
+    }
+  };
 
   const vtEl = document.getElementById("emVikarTimer");
   if (vtEl) {
@@ -483,6 +496,248 @@ export function initVikarTimeModal() {
   document.getElementById("btnApplyVikarTime")?.addEventListener("click", () => {
     const sum = calcVikarModalSum();
     if (vtCallback) vtCallback(sum > 0 ? sum.toFixed(2) : "");
+    close();
+  });
+}
+
+// --- Modal for registrering av langtidsfravær (med uke-faner) ---
+export function initBulkAbsenceModal(getState, { onBulkSave }) {
+  const modal = document.getElementById("bulkAbsenceModal");
+  const btnOpen = document.getElementById("btnOpenBulkAbsence");
+  if (!modal || !btnOpen) return;
+
+  const ansattSel = document.getElementById("baAnsatt");
+  const fromInput = document.getElementById("baFromDate");
+  const toInput = document.getElementById("baToDate");
+  const aarsakSel = document.getElementById("baAarsak");
+  const trinnSel = document.getElementById("baTrinn");
+  const notatInput = document.getElementById("baNotat");
+  const tabsEl = document.getElementById("baWeekTabs");
+  const bodyEl = document.getElementById("baWeekBody");
+  const errEl = document.getElementById("baError");
+  const sumEl = document.getElementById("baSummary");
+
+  let draftDays = []; // [{ dato, dag, uke, fra, til, vikar, status, vikarTimer, skip }]
+  let activeWeek = null;
+
+  const close = () => {
+    modal.classList.add("hidden");
+    draftDays = [];
+    activeWeek = null;
+  };
+
+  const showErr = (msg) => {
+    errEl.textContent = msg;
+    errEl.classList.toggle("hidden", !msg);
+  };
+
+  const buildDraft = () => {
+    showErr("");
+    const fromDate = fromInput.value;
+    const toDate = toInput.value;
+    const valgtAnsatt = ansattSel.value;
+
+    if (!fromDate || !toDate || fromDate > toDate) {
+      draftDays = [];
+      tabsEl.innerHTML = "";
+      bodyEl.innerHTML = `<p style="color:#667085;font-size:0.9rem;">Velg en gyldig fra- og til-dato.</p>`;
+      sumEl.textContent = "";
+      return;
+    }
+
+    const { currentYear } = getState();
+    const calRows = buildCalendarRows(currentYear).filter(
+      r => r.dato >= fromDate && r.dato <= toDate && !r.specialClass
+    );
+
+    // Bevar eventuelle vikarvalg som allerede er gjort i modalen
+    const prevMap = new Map(draftDays.map(d => [d.dato, d]));
+
+    draftDays = calRows.map(r => {
+      const prev = prevMap.get(r.dato);
+      const { fra, til } = valgtAnsatt
+        ? getEmployeeDayStartEnd(valgtAnsatt, r.dato)
+        : { fra: "08:30", til: r.dag.startsWith("man") ? "13:30" : "13:15" };
+      const autoHrs = valgtAnsatt ? calcEmployeeDayHours(valgtAnsatt, r.dato) : 0;
+
+      return {
+        dato: r.dato,
+        dag: r.dag,
+        uke: r.uke,
+fra: (prev && prev.fra) ? prev.fra : (fra || "08:30"),
+        til: (prev && prev.til) ? prev.til : (til || (r.dag.startsWith("man") ? "13:30" : "13:15")),
+        vikar: prev ? prev.vikar : "",
+        status: prev ? prev.status : "Usikker",
+        vikarTimer: autoHrs > 0 ? autoHrs.toFixed(2) : ""
+      };
+    });
+
+    const weeks = [...new Set(draftDays.map(d => d.uke))];
+    if (!weeks.includes(activeWeek)) activeWeek = weeks[0] ?? null;
+
+    renderWeeks(weeks);
+  };
+
+  const renderWeeks = (weeks) => {
+    const { vikarer } = getState();
+    const sortedVikarer = [...vikarer].map(v => v.navn).sort((a, b) => a.localeCompare(b, "nb"));
+
+    tabsEl.innerHTML = "";
+    weeks.forEach(uke => {
+      const countInWeek = draftDays.filter(d => d.uke === uke).length;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ba-week-tab" + (uke === activeWeek ? " active" : "");
+      btn.textContent = `Uke ${uke} (${countInWeek} d)`;
+      btn.addEventListener("click", () => {
+        activeWeek = uke;
+        renderWeeks(weeks);
+      });
+      tabsEl.appendChild(btn);
+    });
+
+    const weekDays = draftDays.filter(d => d.uke === activeWeek);
+    if (weekDays.length === 0) {
+      bodyEl.innerHTML = `<p style="color:#667085;font-size:0.9rem;">Ingen skoledager i valgt periode.</p>`;
+      sumEl.textContent = "";
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="ba-day-row ba-header">
+        <div>Dag</div>
+        <div>Fra kl</div>
+        <div>Til kl</div>
+        <div>Vikar</div>
+        <div>Status</div>
+      </div>
+    `;
+
+    weekDays.forEach(day => {
+      const row = document.createElement("div");
+      row.className = "ba-day-row";
+      row.innerHTML = `
+        <div><strong>${escapeHtml(day.dag)}</strong> ${formatDateNO(day.dato)}</div>
+        <input type="text" class="ba-fra" value="${escapeHtml(day.fra)}" />
+        <input type="text" class="ba-til" value="${escapeHtml(day.til)}" />
+        <select class="ba-vikar">
+          <option value="">(Ingen vikar valgt)</option>
+          ${sortedVikarer.map(n => `<option value="${escapeHtml(n)}" ${n === day.vikar ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}
+        </select>
+        <select class="ba-status">
+          <option value="Trenger vikar" ${day.status === "Trenger vikar" ? "selected" : ""}>Trenger vikar</option>
+          <option value="Funnet vikar" ${day.status === "Funnet vikar" ? "selected" : ""}>Funnet vikar</option>
+          <option value="Trenger ikke vikar" ${day.status === "Trenger ikke vikar" ? "selected" : ""}>Trenger ikke vikar</option>
+          <option value="Usikker" ${day.status === "Usikker" ? "selected" : ""}>Usikker</option>
+        </select>
+      `;
+
+      row.querySelector(".ba-fra").addEventListener("change", (ev) => {
+        day.fra = normalizeTime(ev.target.value);
+      });
+      row.querySelector(".ba-til").addEventListener("change", (ev) => {
+        day.til = normalizeTime(ev.target.value);
+      });
+      const vikarSel = row.querySelector(".ba-vikar");
+      const statusSel = row.querySelector(".ba-status");
+      vikarSel.addEventListener("change", (ev) => {
+        day.vikar = ev.target.value;
+        if (day.vikar) {
+          day.status = "Funnet vikar";
+          statusSel.value = "Funnet vikar";
+        } else if (day.status === "Funnet vikar") {
+          day.status = "Trenger vikar";
+          statusSel.value = "Trenger vikar";
+        }
+      });
+      statusSel.addEventListener("change", (ev) => {
+        day.status = ev.target.value;
+      });
+
+      bodyEl.appendChild(row);
+    });
+
+    const withVikar = draftDays.filter(d => d.vikar).length;
+    sumEl.textContent = `${draftDays.length} skoledager totalt · ${withVikar} med vikar`;
+  };
+
+  btnOpen.addEventListener("click", () => {
+    const { ansatte, currentYear } = getState();
+    const sortedAnsatte = [...ansatte].map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb"));
+
+    ansattSel.innerHTML = `<option value="">Velg ansatt...</option>` +
+      sortedAnsatte.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+    aarsakSel.innerHTML = ARSAKER.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+    aarsakSel.value = "Sykemelding";
+    trinnSel.innerHTML = TRINN_VALG.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+
+const today = new Date();
+    const nextMonth = new Date(today);
+    nextMonth.setMonth(nextMonth.getMonth() + 1);
+
+    const fmtDate = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+
+    fromInput.value = fmtDate(today);
+    toInput.value = fmtDate(nextMonth);
+
+    notatInput.value = "";
+    draftDays = [];
+    activeWeek = null;
+    showErr("");
+    buildDraft();
+    modal.classList.remove("hidden");
+  });
+
+  ansattSel.addEventListener("change", () => {
+    const { ansatte } = getState();
+    const found = ansatte.find(a => a.navn === ansattSel.value);
+    if (found && found.trinn) trinnSel.value = found.trinn;
+    // Nullstill tider så ny ansatt får sine egne tider fra schedules.js
+    draftDays = draftDays.map(d => ({ ...d, fra: "", til: "" }));
+    buildDraft();
+  });
+  fromInput.addEventListener("change", buildDraft);
+  toInput.addEventListener("change", buildDraft);
+
+  document.getElementById("btnCloseBulkAbsence")?.addEventListener("click", close);
+  document.getElementById("btnCancelBulkAbsence")?.addEventListener("click", close);
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
+
+  document.getElementById("btnSaveBulkAbsence")?.addEventListener("click", () => {
+    const { ansatte } = getState();
+    const valgtAnsatt = ansattSel.value;
+    if (!valgtAnsatt) {
+      showErr("Velg hvem som er fraværende før du lagrer.");
+      return;
+    }
+    if (draftDays.length === 0) {
+      showErr("Ingen skoledager valgt i perioden.");
+      return;
+    }
+
+    const found = ansatte.find(a => a.navn === valgtAnsatt);
+    const newEntries = draftDays.map(day => ({
+      id: crypto.randomUUID(),
+      dato: day.dato,
+      ansatt: valgtAnsatt,
+      stilling: found?.stilling || "",
+      fra: day.fra,
+      til: day.til,
+      trinn: trinnSel.value || found?.trinn || "",
+      aarsak: aarsakSel.value || "Sykemelding",
+      status: day.status,
+      vikar: day.vikar,
+      vikarTimer: day.vikarTimer,
+      timeplan: "",
+      notat: notatInput.value.trim()
+    }));
+
+    onBulkSave(newEntries);
     close();
   });
 }

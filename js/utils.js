@@ -17,6 +17,30 @@ export const TRINN_VALG = [
   "3.tr.-ass."
 ];
 
+export const STILLING_VALG = [
+  "Lærer",
+  "Lærer - IKKE undervisning",
+  "Lærer - overtid 50%",
+  "Lærer - overtid 100%",
+  "Lærer - overtid 133%",
+  "Fagarbeider",
+  "Fagarbeider - overtid 50%",
+  "Fagarbeider - overtid 100%",
+  "Skoleadmin"
+];
+
+export function isAndreTimerStilling(stilling = "") {
+  return (
+    stilling === "Fagarbeider" ||
+    stilling === "Lærer - IKKE undervisning" ||
+    stilling === "Skoleadmin"
+  );
+}
+
+export function isOvertidStilling(stilling = "") {
+  return String(stilling).includes("overtid");
+}
+
 export const DAY_NAMES = ["søn", "man", "tirs", "ons", "tors", "fre", "lør"];
 
 export function escapeHtml(str) {
@@ -112,7 +136,7 @@ export function calcHours(entry) {
   if (raw === null) return { raw: null, net: null, isOverride: false };
 
   let net = raw;
-  if (entry.stilling === "Lærer") {
+  if (entry.stilling === "Lærer" || String(entry.stilling).startsWith("Lærer - overtid")) {
     const lille = Math.max(0, Math.min(e, 10 * 60 + 15) - Math.max(s, 10 * 60));
     const store = Math.max(0, Math.min(e, 11 * 60 + 45) - Math.max(s, 11 * 60));
     net = Math.max(0, raw - (lille + store) / 60);
