@@ -305,6 +305,27 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   }
 }
 
+/* Rød tekst og svak rød bakgrunn på selve vikar-feltet ved dobbeltbooking */
+.vikar-conflict-cell select {
+  color: #b42318;
+  font-weight: 700;
+  border-color: #f04438;
+  background-color: #fef3f2;
+}
+
+/* Men hold alle valgene inne i nedtrekkslisten i vanlig sort skrift */
+.vikar-conflict-cell select option {
+  color: #101828;
+  font-weight: 400;
+  background-color: #ffffff;
+}
+
+/* Valgfritt: la akkurat det navnet som er i konflikt beholde rød farge */
+.vikar-conflict-cell select option:checked {
+  color: #b42318;
+  font-weight: 700;
+}
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 10px; }

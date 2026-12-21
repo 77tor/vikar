@@ -126,6 +126,20 @@ function renderAll() {
   updateWeekNeedBadge();
 }
 
+function syncTimeplanStatus(entry) {
+  if (entry.status === "Trenger ikke vikar") {
+    entry.timeplan = "Ikke aktuelt";
+  } else if (entry.vikar) {
+    // Ikke overskriv "Ja" hvis timene allerede er ført i Timeplan
+    if (entry.timeplan !== "Ja") {
+      entry.timeplan = "Nei";
+    }
+  } else {
+    // Alle andre valg uten vikar gir blank celle
+    entry.timeplan = "";
+  }
+}
+
 function renderKalender() {
   const tbody = document.getElementById("kalenderBody");
   tbody.innerHTML = "";
@@ -143,17 +157,17 @@ function renderKalender() {
     else weeks.push({ uke: cal.uke, days: [cal] });
   });
 
-const STILLING_VALG = [
-  "Lærer",
-  "Lærer - IKKE undervisning",
-  "Lærer - overtid 50%",
-  "Lærer - overtid 100%",
-  "Lærer - overtid 133%",
-  "Fagarbeider",
-  "Fagarbeider - overtid 50%",
-  "Fagarbeider - overtid 100%",
-  "Skoleadmin"
-];
+  const STILLING_VALG = [
+    "Lærer",
+    "Lærer - IKKE undervisning",
+    "Lærer - overtid 50%",
+    "Lærer - overtid 100%",
+    "Lærer - overtid 133%",
+    "Fagarbeider",
+    "Fagarbeider - overtid 50%",
+    "Fagarbeider - overtid 100%",
+    "Skoleadmin"
+  ];
 
   const trashSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
   const sortedAnsattNavn = [...ansatte.map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb")), "EKSTRA TIMER"];
@@ -194,7 +208,7 @@ const STILLING_VALG = [
       ? !weekOpenOverride.get(weekKey)
       : canAutoCollapse;
 
-if (isCollapsed) {
+    if (isCollapsed) {
       const cTr = document.createElement("tr");
       cTr.className = "week-collapsed-bar";
       cTr.title = "Klikk for å utvide uken";
@@ -280,26 +294,45 @@ if (isCollapsed) {
         isFirstRowOfWeek = false;
         if (cal.uke % 2 === 0) tr.classList.add("week-alt");
 
-const aktivKode = entry.lonnskode || entry.stilling || "";
-const isAndreKategori = isAndreTimerStilling(aktivKode);
-const isOvertid = isOvertidStilling(aktivKode);
+        const aktivKode = entry.lonnskode || entry.stilling || "";
+        const isAndreKategori = isAndreTimerStilling(aktivKode);
+        const isOvertid = isOvertidStilling(aktivKode);
 
-// For Fagarbeider, Lærer - IKKE undervisning og Skoleadmin:
-// Alle timer (raw) vises i "Andre timer", og "Total (60-min)" holdes blank/0
-const displayTotal = isAndreKategori ? "" : (entry.vikarTimer ?? "");
-const displayTotalPlaceholder = isAndreKategori ? "0,00" : fmtNum(net);
-const displayAndre =
-  entry.andreTimer !== undefined && entry.andreTimer !== ""
-    ? entry.andreTimer
-    : (isAndreKategori && raw !== null ? raw.toFixed(2) : "");
+// Sjekk om vikaren er dobbeltbooket på samme dag/tidspunkt
+        const vikarConflict = entry.vikar
+          ? checkVikarConflict(entries, entry)
+          : null;
+        const vikarConflictTooltip = vikarConflict
+          ? `Vikaren er satt opp flere steder på samme tidspunkt (${vikarConflict.fra || "?"}–${vikarConflict.til || "?"}${vikarConflict.ansatt ? " for " + vikarConflict.ansatt : ""}).`
+          : "";
 
-// Rød farge og forklaringsboble på overtid
-const overtidStyle = isOvertid
-  ? 'style="color:#b42318; font-weight:700; border-color:#f04438; background:#fef3f2;"'
-  : "";
-const overtidTooltip = isOvertid
-  ? `Overtid registrert (${aktivKode}) – husk riktig lønnskode i lønnssystemet!`
-  : "La stå tomt for automatisk utregning, eller skriv inn vikartimer for å overstyre";
+        // For Fagarbeider, Lærer - IKKE undervisning og Skoleadmin:
+        // Alle timer (raw) vises i "Andre timer", og "Total (60-min)" holdes blank/0
+        const displayTotal = isAndreKategori ? "" : (entry.vikarTimer ?? "");
+        const displayTotalPlaceholder = isAndreKategori ? "0,00" : fmtNum(net);
+        const displayAndre =
+          entry.andreTimer !== undefined && entry.andreTimer !== ""
+            ? entry.andreTimer
+            : (isAndreKategori && raw !== null ? raw.toFixed(2) : "");
+
+        // Rød farge og forklaringsboble på overtid
+        const overtidStyle = isOvertid
+          ? 'style="color:#b42318; font-weight:700; border-color:#f04438; background:#fef3f2;"'
+          : "";
+        const overtidTooltip = isOvertid
+          ? `Overtid registrert (${aktivKode}) – husk riktig lønnskode i lønnssystemet!`
+          : "La stå tomt for automatisk utregning, eller skriv inn vikartimer for å overstyre";
+
+        // Skrivebeskyttet visning av "Lagt inn i Timeplan"
+        const tpVal = entry.timeplan || "";
+        const tpStyle = tpVal === "Ja"
+          ? "color:#1a7f37; font-weight:600;"
+          : tpVal === "Nei"
+            ? "color:#b42318; font-weight:600;"
+            : tpVal === "Ikke aktuelt"
+              ? "color:#667085;"
+              : "";
+        const tpHtml = `<span style="${tpStyle}" title="Endres inne på Timeliste vikarer / Timeliste ansatte">${escapeHtml(tpVal)}</span>`;
 
         tr.innerHTML = `
           <td class="center row-actions" style="white-space:nowrap">
@@ -316,7 +349,7 @@ const overtidTooltip = isOvertid
           <td class="center">${buildSelect(TRINN_VALG, entry.trinn || "", "trinn")}</td>
           <td>${buildSelect(ARSAKER, entry.aarsak || "", "aarsak")}</td>
           <td>${buildSelect(["Trenger vikar", "Funnet vikar", "Trenger ikke vikar", "Usikker"], entry.status || "", "status")}</td>
-          <td>${buildSelect(entry.ansatt === "EKSTRA TIMER" ? sortedAllNavn : sortedVikarNavn, entry.vikar || "", "vikar")}</td>
+          <td class="${vikarConflict ? "vikar-conflict-cell" : ""}" title="${escapeHtml(vikarConflictTooltip)}">${buildSelect(entry.ansatt === "EKSTRA TIMER" ? sortedAllNavn : sortedVikarNavn, entry.vikar || "", "vikar")}</td>
           <td>${buildSelect(LONNSKODE_VALG, entry.lonnskode || "", "lonnskode")}</td>
           <td class="num">${fmtNum(raw)}</td>
           <td class="num">
@@ -333,174 +366,180 @@ const overtidTooltip = isOvertid
               placeholder="0,00"
               title="Timer uten undervisning (ekstra arbeidstid for lærere, fagarbeider eller skoleadmin)" />
           </td>
-          <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
+          <td class="center">${tpHtml}</td>
           <td><input type="text" class="f-notat" value="${escapeHtml(entry.notat || cal.specialNote || "")}" /></td>
         `;
 
-const ensureEntry = () => {
-  if (entry.isEmpty) {
-    const newE = {
-      id: crypto.randomUUID(), dato: cal.dato,
-      ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-      aarsak: "", status: "Usikker", vikar: "", lonnskode: "", andreTimer: "", timeplan: "", notat: ""
-    };
-    entries.push(newE);
-    return newE;
-  }
-  return entry;
-};
+        const ensureEntry = () => {
+          if (entry.isEmpty) {
+            const newE = {
+              id: crypto.randomUUID(), dato: cal.dato,
+              ansatt: "", stilling: "", fra: "", til: "", trinn: "",
+              aarsak: "", status: "Usikker", vikar: "", lonnskode: "", andreTimer: "", timeplan: "", notat: ""
+            };
+            entries.push(newE);
+            return newE;
+          }
+          return entry;
+        };
 
-tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.ansatt = ev.target.value;
+        tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.ansatt = ev.target.value;
 
-  if (e.ansatt === "EKSTRA TIMER") {
-    e.stilling = "";
-    e.trinn = "";
-    e.status = "Trenger ikke vikar";
-  } else {
-    const found = ansatte.find(a => a.navn === e.ansatt);
-    if (found) {
-      e.stilling = found.stilling || e.stilling;
-      e.trinn = found.trinn || e.trinn;
-      if (!e.lonnskode && e.stilling) e.lonnskode = e.stilling;
-    }
-    // Fyll ut Fra kl, Til kl og vikartimer automatisk fra timeplanen (låses fast, ingen tilbakevirkende kraft)
-    if (e.ansatt && e.dato) {
-      const { fra, til } = getEmployeeDayStartEnd(e.ansatt, e.dato);
-      if (!e.fra && fra) e.fra = fra;
-      if (!e.til && til) e.til = til;
-      if (!e.vikarTimer) {
-        e.vikarTimer = calcEmployeeDayHours(e.ansatt, e.dato).toFixed(2);
-      }
-    }
-  }
-  saveEntries(); renderAll();
-});
+          if (e.ansatt === "EKSTRA TIMER") {
+            e.stilling = "";
+            e.trinn = "";
+            e.status = "Trenger ikke vikar";
+            syncTimeplanStatus(e);
+          } else {
+            const found = ansatte.find(a => a.navn === e.ansatt);
+            if (found) {
+              e.stilling = found.stilling || e.stilling;
+              e.trinn = found.trinn || e.trinn;
+              if (!e.lonnskode && e.stilling) e.lonnskode = e.stilling;
+            }
+            // Fyll ut Fra kl, Til kl og vikartimer automatisk fra timeplanen (låses fast, ingen tilbakevirkende kraft)
+            if (e.ansatt && e.dato) {
+              const { fra, til } = getEmployeeDayStartEnd(e.ansatt, e.dato);
+              if (!e.fra && fra) e.fra = fra;
+              if (!e.til && til) e.til = til;
+              if (!e.vikarTimer) {
+                e.vikarTimer = calcEmployeeDayHours(e.ansatt, e.dato).toFixed(2);
+              }
+            }
+          }
+          saveEntries(); renderAll();
+        });
 
-["stilling", "lonnskode", "aarsak", "status", "timeplan"].forEach(f => {
-  tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
-    const e = ensureEntry();
-    e[f] = ev.target.value;
+        ["stilling", "lonnskode", "aarsak", "status"].forEach(f => {
+          tr.querySelector(`[data-field="${f}"]`).addEventListener("change", (ev) => {
+            const e = ensureEntry();
+            e[f] = ev.target.value;
 
-    if (f === "stilling" && !e.lonnskode) {
-      e.lonnskode = e.stilling;
-    }
+            if (f === "stilling" && !e.lonnskode) {
+              e.lonnskode = e.stilling;
+            }
 
-    if (f === "lonnskode" || f === "stilling") {
-      const kode = e.lonnskode || e.stilling || "";
-      const { raw } = calcHours(e);
-      if (isAndreTimerStilling(kode)) {
-        if (raw !== null) e.andreTimer = raw.toFixed(2);
-        e.vikarTimer = "";
-      } else {
-        e.andreTimer = "";
-      }
-    }
+            if (f === "lonnskode" || f === "stilling") {
+              const kode = e.lonnskode || e.stilling || "";
+              const { raw } = calcHours(e);
+              if (isAndreTimerStilling(kode)) {
+                if (raw !== null) e.andreTimer = raw.toFixed(2);
+                e.vikarTimer = "";
+              } else {
+                e.andreTimer = "";
+              }
+            }
 
-if (f === "aarsak" && (e.aarsak || "").toLowerCase() === "perm uten lønn") {
-  const trekkTekst = e.ansatt
-    ? `Husk trekk i lønn ${e.ansatt}`
-    : "Husk trekk i lønn";
-  if (!e.notat || !e.notat.includes("Husk trekk i lønn")) {
-    e.notat = e.notat ? `${e.notat} · ${trekkTekst}` : trekkTekst;
-  }
-}
+            if (f === "aarsak" && (e.aarsak || "").toLowerCase() === "perm uten lønn") {
+              const trekkTekst = e.ansatt
+                ? `Husk trekk i lønn ${e.ansatt}`
+                : "Husk trekk i lønn";
+              if (!e.notat || !e.notat.includes("Husk trekk i lønn")) {
+                e.notat = e.notat ? `${e.notat} · ${trekkTekst}` : trekkTekst;
+              }
+            }
 
-    saveEntries(); renderAll();
-  });
-});
+            if (f === "status") {
+              syncTimeplanStatus(e);
+            }
 
-tr.querySelector('[data-field="vikar"]').addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  const newVikar = ev.target.value;
-  const conflict = newVikar ? checkVikarConflict(entries, { ...e, vikar: newVikar }) : null;
-  if (conflict) {
-    const ok = confirm(
-      `Konflikt! ${newVikar} er allerede satt opp samme dag (${conflict.fra || "?"}–${conflict.til || "?"}${conflict.ansatt ? " for " + conflict.ansatt : ""}).\n\nVil du bruke denne vikaren likevel?`
-    );
-    if (!ok) {
-      ev.target.value = e.vikar || "";
-      return;
-    }
-  }
-  e.vikar = newVikar;
-  if (e.vikar) {
-    e.status = "Funnet vikar";
-    if (!e.lonnskode && e.stilling) e.lonnskode = e.stilling;
-  } else if (e.status === "Funnet vikar") {
-    e.status = "Trenger vikar";
-  }
-  saveEntries(); renderAll();
-});
+            saveEntries(); renderAll();
+          });
+        });
 
-tr.querySelector(".f-fra").addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.fra = normalizeTime(ev.target.value);
-  saveEntries(); renderAll();
-});
+        tr.querySelector('[data-field="vikar"]').addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          const newVikar = ev.target.value;
+          const conflict = newVikar ? checkVikarConflict(entries, { ...e, vikar: newVikar }) : null;
+          if (conflict) {
+            const ok = confirm(
+              `Konflikt! ${newVikar} er allerede satt opp samme dag (${conflict.fra || "?"}–${conflict.til || "?"}${conflict.ansatt ? " for " + conflict.ansatt : ""}).\n\nVil du bruke denne vikaren likevel?`
+            );
+            if (!ok) {
+              ev.target.value = e.vikar || "";
+              return;
+            }
+          }
+          e.vikar = newVikar;
+          if (e.vikar) {
+            e.status = "Funnet vikar";
+            if (!e.lonnskode && e.stilling) e.lonnskode = e.stilling;
+          } else if (e.status === "Funnet vikar") {
+            e.status = "Trenger vikar";
+          }
+          syncTimeplanStatus(e);
+          saveEntries(); renderAll();
+        });
 
-tr.querySelector(".f-til").addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.til = normalizeTime(ev.target.value);
-  saveEntries(); renderAll();
-});
+        tr.querySelector(".f-fra").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.fra = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
 
-const handleTimeEnter = (ev, field) => {
-  if (ev.key !== "Enter") return;
-  ev.preventDefault();
-  const e = ensureEntry();
-  const val = ev.target.value.trim();
-  e[field] = val ? normalizeTime(val) : (field === "fra" ? defaultFra : defaultTil);
-  if (!e.fra) e.fra = defaultFra;
-  if (!e.til) e.til = defaultTil;
-  saveEntries(); renderAll();
-};
+        tr.querySelector(".f-til").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.til = normalizeTime(ev.target.value);
+          saveEntries(); renderAll();
+        });
 
-tr.querySelector(".f-fra").addEventListener("keydown", (ev) => handleTimeEnter(ev, "fra"));
-tr.querySelector(".f-til").addEventListener("keydown", (ev) => handleTimeEnter(ev, "til"));
+        const handleTimeEnter = (ev, field) => {
+          if (ev.key !== "Enter") return;
+          ev.preventDefault();
+          const e = ensureEntry();
+          const val = ev.target.value.trim();
+          e[field] = val ? normalizeTime(val) : (field === "fra" ? defaultFra : defaultTil);
+          if (!e.fra) e.fra = defaultFra;
+          if (!e.til) e.til = defaultTil;
+          saveEntries(); renderAll();
+        };
 
-tr.querySelector('[data-field="trinn"]').addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.trinn = ev.target.value;
-  saveEntries();
-});
+        tr.querySelector(".f-fra").addEventListener("keydown", (ev) => handleTimeEnter(ev, "fra"));
+        tr.querySelector(".f-til").addEventListener("keydown", (ev) => handleTimeEnter(ev, "til"));
 
-tr.querySelector(".f-notat").addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.notat = ev.target.value;
-  saveEntries();
-});
+        tr.querySelector('[data-field="trinn"]').addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.trinn = ev.target.value;
+          saveEntries();
+        });
 
-tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.vikarTimer = ev.target.value.trim().replace(",", ".");
-  saveEntries(); renderAll();
-});
-tr.querySelector(".f-vikartimer").addEventListener("click", () => {
-  const e = ensureEntry();
-  openVikarTimeModal(cal.dato, (val) => {
-    e.vikarTimer = val;
-    saveEntries();
-    renderAll();
-  }, e.ansatt);
-});
+        tr.querySelector(".f-notat").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.notat = ev.target.value;
+          saveEntries();
+        });
 
-tr.querySelector(".f-andretimer").addEventListener("change", (ev) => {
-  const e = ensureEntry();
-  e.andreTimer = ev.target.value.trim().replace(",", ".");
-  saveEntries();
-  renderAll();
-});
+        tr.querySelector(".f-vikartimer").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.vikarTimer = ev.target.value.trim().replace(",", ".");
+          saveEntries(); renderAll();
+        });
+        tr.querySelector(".f-vikartimer").addEventListener("click", () => {
+          const e = ensureEntry();
+          openVikarTimeModal(cal.dato, (val) => {
+            e.vikarTimer = val;
+            saveEntries();
+            renderAll();
+          }, e.ansatt);
+        });
 
-tr.querySelector(".btn-dup").addEventListener("click", () => {
-  entries.push({
-    id: crypto.randomUUID(), dato: cal.dato,
-    ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-    aarsak: "", status: "Usikker", vikar: "", lonnskode: "", andreTimer: "", timeplan: "", notat: ""
-  });
-  saveEntries(); renderAll();
-});
+        tr.querySelector(".f-andretimer").addEventListener("change", (ev) => {
+          const e = ensureEntry();
+          e.andreTimer = ev.target.value.trim().replace(",", ".");
+          saveEntries();
+          renderAll();
+        });
+
+        tr.querySelector(".btn-dup").addEventListener("click", () => {
+          entries.push({
+            id: crypto.randomUUID(), dato: cal.dato,
+            ansatt: "", stilling: "", fra: "", til: "", trinn: "",
+            aarsak: "", status: "Usikker", vikar: "", lonnskode: "", andreTimer: "", timeplan: "", notat: ""
+          });
+          saveEntries(); renderAll();
+        });
 
         tr.querySelector(".btn-del")?.addEventListener("click", () => {
           const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
