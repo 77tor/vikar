@@ -332,18 +332,18 @@ const overtidTooltip = isOvertid
           <td><input type="text" class="f-notat" value="${escapeHtml(entry.notat || cal.specialNote || "")}" /></td>
         `;
 
-        const ensureEntry = () => {
-          if (entry.isEmpty) {
-            const newE = {
-              id: crypto.randomUUID(), dato: cal.dato,
-              ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-              aarsak: "", status: "", vikar: "", andreTimer: "", timeplan: "", notat: ""
-            };
-            entries.push(newE);
-            return newE;
-          }
-          return entry;
-        };
+const ensureEntry = () => {
+  if (entry.isEmpty) {
+    const newE = {
+      id: crypto.randomUUID(), dato: cal.dato,
+      ansatt: "", stilling: "", fra: "", til: "", trinn: "",
+      aarsak: "", status: "Usikker", vikar: "", andreTimer: "", timeplan: "", notat: ""
+    };
+    entries.push(newE);
+    return newE;
+  }
+  return entry;
+};
 tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
   const e = ensureEntry();
   e.ansatt = ev.target.value;
@@ -457,14 +457,14 @@ tr.querySelector('[data-field="ansatt"]').addEventListener("change", (ev) => {
           renderAll();
         });
 
-        tr.querySelector(".btn-dup").addEventListener("click", () => {
-          entries.push({
-            id: crypto.randomUUID(), dato: cal.dato,
-            ansatt: "", stilling: "", fra: "", til: "", trinn: "",
-            aarsak: "", status: "", vikar: "", andreTimer: "", timeplan: "", notat: ""
-          });
-          saveEntries(); renderAll();
-        });
+tr.querySelector(".btn-dup").addEventListener("click", () => {
+  entries.push({
+    id: crypto.randomUUID(), dato: cal.dato,
+    ansatt: "", stilling: "", fra: "", til: "", trinn: "",
+    aarsak: "", status: "Usikker", vikar: "", andreTimer: "", timeplan: "", notat: ""
+  });
+  saveEntries(); renderAll();
+});
 
         tr.querySelector(".btn-del")?.addEventListener("click", () => {
           const desc = `${formatDateNO(cal.dato)}${entry.ansatt ? " – " + entry.ansatt : ""}`;
