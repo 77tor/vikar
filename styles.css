@@ -253,6 +253,58 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .ba-day-row.ba-header { font-weight: 600; color: #344054; background: #f2f4f7; border-radius: 4px; }
 .ba-day-row input[type="text"], .ba-day-row select { width: 100%; padding: 4px 6px; }
 
+.btn-mark-ja { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; margin-right: 4px; }
+.btn-mark-ja:hover { background: #ccead6; }
+tr.row-subtotal-done, tr.row-subtotal-done td { background-color: #ccead6 !important; color: #14532d; }
+tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b7e1c4 !important; }
+
+.btn-sum-here {
+  background: transparent;
+  color: #57606a;
+  border: 1px dashed #c7ccd1;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.btn-sum-here:hover {
+  background: #e6f4ea;
+  color: #1a7f37;
+  border-color: #94d3a2;
+  border-style: solid;
+}
+
+/* Ryddigere og mer lesbar bredde på Timeliste og Timeliste ansatte på store skjermer */
+#tab-oversikt,
+#tab-ansatttimeliste {
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Gi tabellene litt strammere og jevnere lufting inni kortene */
+.vikar-card table th,
+.vikar-card table td {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+/* La Notat-kolonnen få bryte linje ved lange notater, så tabellen ikke blir unødig bred */
+#tab-oversikt .vikar-card table td:nth-child(9),
+#tab-ansatttimeliste .vikar-card table td:nth-child(7) {
+  white-space: normal;
+  min-width: 140px;
+  max-width: 320px;
+}
+
+/* På skjermer under 1320px brukes hele bredden som før */
+@media (max-width: 1320px) {
+  #tab-oversikt,
+  #tab-ansatttimeliste {
+    max-width: 100%;
+  }
+}
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 10px; }

@@ -52,6 +52,7 @@ let calFilterTrinn = "";
 let calFilterSearch = "";
 
 const weekOpenOverride = new Map();
+const periodeOpenOverride = new Map(); // nøkkel: "vikarNavn-P1" -> true (åpen) / false (lukket)
 let pendingFocus = null;
 
 const getState = () => ({ currentYear, ansatte, vikarer, entries });
@@ -841,9 +842,9 @@ function renderOversikt() {
   const vikarTabsEl = document.getElementById("vikarTabs");
   vikarTabsEl.innerHTML = "";
 
-  if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && !vikarer.some(v => v.navn === selectedVikarTab))) {
-    selectedVikarTab = vikarer.length > 0 ? vikarer[0].navn : "__ALL__";
-  }
+if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && selectedVikarTab !== "__PENDING__" && !vikarer.some(v => v.navn === selectedVikarTab))) {
+  selectedVikarTab = vikarer.length > 0 ? vikarer[0].navn : "__ALL__";
+}
 
   const sortedVikarer = [...vikarer].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
   sortedVikarer.forEach(v => {
@@ -869,12 +870,33 @@ function renderOversikt() {
     renderOversikt();
   });
   vikarTabsEl.appendChild(allBtn);
+const pendingBtn = document.createElement("button");
+pendingBtn.className = "sub-tab" + (selectedVikarTab === "__PENDING__" ? " active" : "");
+pendingBtn.textContent = "Alle vikarer med timer";
+pendingBtn.addEventListener("click", () => {
+  selectedVikarTab = "__PENDING__";
+  renderOversikt();
+});
+vikarTabsEl.appendChild(pendingBtn);
 
   const container = document.getElementById("oversiktVikarerContainer");
   container.innerHTML = "";
 
-  const vikarerToShow = selectedVikarTab === "__ALL__"
-    ? sortedVikarer
+const totalVikarPending = entries.filter(
+    e => e.vikar && vikarer.some(v => v.navn === e.vikar) && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt"
+  ).length;
+  const vikarBadge = document.getElementById("vikarPendingBadge");
+  if (vikarBadge) {
+    vikarBadge.textContent = totalVikarPending;
+    vikarBadge.classList.toggle("hidden", totalVikarPending === 0);
+  }
+
+const vikarerToShow = selectedVikarTab === "__ALL__"
+  ? sortedVikarer
+  : selectedVikarTab === "__PENDING__"
+    ? sortedVikarer.filter(v =>
+        entries.some(e => e.vikar === v.navn && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt")
+      )
     : vikarer.filter(v => v.navn === selectedVikarTab);
 
   vikarerToShow.forEach(v => {
@@ -934,7 +956,7 @@ function renderOversikt() {
 
     const tbody = card.querySelector("tbody");
 
-const appendEntryRow = (entry, isNewAfterBatch) => {
+    const appendEntryRow = (entry, isNewAfterBatch) => {
       const { net } = calcHours(entry);
       const kode = entry.lonnskode || entry.stilling || "";
       const isOvertid = isOvertidStilling(kode);
@@ -945,6 +967,10 @@ const appendEntryRow = (entry, isNewAfterBatch) => {
       const tr = document.createElement("tr");
       if (isNewAfterBatch) tr.className = "row-new-pending";
       else if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") tr.className = "row-done";
+
+      const periodeCell = entry.batch
+        ? `P${entry.batch}`
+        : `<button class="btn-sum-here" title="Summer alle usummerte rader opp til og med ${formatDateNO(entry.dato)} som P${maxBatch + 1}">Σ Hit</button>`;
 
       tr.innerHTML = `
         <td class="center" style="white-space:nowrap">
@@ -959,13 +985,19 @@ const appendEntryRow = (entry, isNewAfterBatch) => {
         <td>${escapeHtml(entry.aarsak || "")}</td>
         <td>${escapeHtml(entry.notat || "")}</td>
         <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
-        <td class="center">
-          ${entry.batch ? `P${entry.batch}` : '<span style="color:#888;font-size:11px;">Ikke summert</span>'}
-        </td>
+        <td class="center">${periodeCell}</td>
       `;
 
       tr.querySelector('[data-field="timeplan"]').addEventListener("change", (ev) => {
         entry.timeplan = ev.target.value;
+        saveEntries(); renderAll();
+      });
+
+      tr.querySelector(".btn-sum-here")?.addEventListener("click", () => {
+        const cutoffIdx = unbatched.indexOf(entry);
+        if (cutoffIdx === -1) return;
+        const nextBatchNum = maxBatch + 1;
+        unbatched.slice(0, cutoffIdx + 1).forEach(e => { e.batch = nextBatchNum; });
         saveEntries(); renderAll();
       });
 
@@ -977,35 +1009,79 @@ const appendEntryRow = (entry, isNewAfterBatch) => {
         .filter(e => e.batch === bNum)
         .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
 
+      const periodeKey = `${v.navn}-P${bNum}`;
+      const allInTimeplan = bList.every(e => e.timeplan === "Ja" || e.timeplan === "Ikke aktuelt");
+
+      // Automatisk minimert når alle er satt til "Ja" (med mindre du manuelt har klikket den åpen)
+      const isCollapsed = periodeOpenOverride.has(periodeKey)
+        ? !periodeOpenOverride.get(periodeKey)
+        : allInTimeplan;
+
       let bHours = 0;
       bList.forEach(entry => {
         bHours += (calcHours(entry).net || 0);
-        appendEntryRow(entry, false);
+        if (!isCollapsed) appendEntryRow(entry, false);
       });
 
       const subTr = document.createElement("tr");
-      subTr.className = "row-subtotal";
+      subTr.className = allInTimeplan ? "row-subtotal row-subtotal-done" : "row-subtotal";
+      subTr.style.cursor = "pointer";
+      subTr.title = isCollapsed ? "Klikk for å vise oppdragene" : "Klikk for å minimere oppdragene";
       subTr.innerHTML = `
-        <td colspan="4">Del-sum P${bNum} (${formatDateNO(bList[0].dato)} – ${formatDateNO(bList[bList.length - 1].dato)}, ${bList.length} oppdrag)</td>
-        <td class="num">${fmtNum(bHours)}</td>
-        <td colspan="5" style="font-weight:400; font-size:12px;">
-          Låst summering (nye oppføringer med eldre dato legges under denne)
+        <td colspan="4">
+          <span class="week-toggle-icon">${isCollapsed ? "▸" : "▾"}</span>
+          Del-sum P${bNum} (${formatDateNO(bList[0].dato)} – ${formatDateNO(bList[bList.length - 1].dato)}, ${bList.length} oppdrag)
         </td>
-        <td class="center">
+        <td class="num">${fmtNum(bHours)}</td>
+        <td colspan="4" style="font-weight:400; font-size:12px;">
+          ${allInTimeplan
+            ? "✓ Alle lagt inn i Timeplan (klikk for å se detaljer)"
+            : "Låst summering (nye oppføringer med eldre dato legges under denne)"}
+        </td>
+        <td colspan="2" style="text-align:right; white-space:nowrap;">
+          ${!allInTimeplan
+            ? `<button class="btn-sum btn-mark-ja" title="Sett alle oppdrag i P${bNum} til Ja i Timeplan">✓ Sett alle til Ja</button>`
+            : ""}
           <button class="btn-icon btn-unlock-batch" title="Løs opp denne del-summen">✕</button>
         </td>
       `;
+
+      subTr.addEventListener("click", (ev) => {
+        if (ev.target.closest("button")) return;
+        periodeOpenOverride.set(periodeKey, isCollapsed);
+        renderAll();
+      });
+
+      subTr.querySelector(".btn-mark-ja")?.addEventListener("click", () => {
+        bList.forEach(e => { e.timeplan = "Ja"; });
+        periodeOpenOverride.delete(periodeKey);
+        saveEntries(); renderAll();
+      });
+
       subTr.querySelector(".btn-unlock-batch").addEventListener("click", () => {
         if (!confirm(`Vil du løse opp del-sum P${bNum} for ${v.navn}? (Timene blir ikke slettet.)`)) return;
         bList.forEach(e => { e.batch = null; });
+        periodeOpenOverride.delete(periodeKey);
         saveEntries(); renderAll();
       });
+
       tbody.appendChild(subTr);
     });
 
     if (unbatched.length > 0) {
+      const lastBatchNum = batchNums.length > 0 ? batchNums[batchNums.length - 1] : null;
+      const lastBatchDates = lastBatchNum
+        ? allList.filter(e => e.batch === lastBatchNum).map(e => e.dato).sort()
+        : [];
+      const lastBatchMaxDate = lastBatchDates.length > 0
+        ? lastBatchDates[lastBatchDates.length - 1]
+        : null;
+
       const unbatchedHours = unbatched.reduce((s, e) => s + (calcHours(e).net || 0), 0);
-      unbatched.forEach(entry => appendEntryRow(entry, batchNums.length > 0));
+      unbatched.forEach(entry => {
+        const isEtterregistrert = Boolean(lastBatchMaxDate && entry.dato <= lastBatchMaxDate);
+        appendEntryRow(entry, isEtterregistrert);
+      });
 
       const actionTr = document.createElement("tr");
       actionTr.style.background = "#f8f9fb";
@@ -1018,7 +1094,7 @@ const appendEntryRow = (entry, isNewAfterBatch) => {
           <button class="btn-sum btn-close-batch">Σ Summer nye som P${maxBatch + 1}</button>
         </td>
       `;
-actionTr.querySelector(".btn-close-batch").addEventListener("click", () => {
+      actionTr.querySelector(".btn-close-batch").addEventListener("click", () => {
         unbatched.forEach(e => { e.batch = maxBatch + 1; });
         saveEntries(); renderAll();
       });
@@ -1229,35 +1305,59 @@ function renderVikarer() {
 }
 
 function renderAnsattTimeliste() {
+  const tabsEl = document.getElementById("ansattTimelisteTabs");
   const container = document.getElementById("ansattTimelisteBody");
   const sumBar = document.getElementById("ansattTimelisteSummary");
   if (!container) return;
 
   const getPersonNavn = (e) => (e.ansatt === "EKSTRA TIMER" ? e.vikar : e.ansatt);
 
-  // Finn alle rader der det er ført "andreTimer" > 0 på en ansatt/vikar
+const getTimer = (e) => {
+    const saved = parseFloat(String(e.andreTimer ?? "").replace(",", "."));
+    if (!isNaN(saved) && saved > 0) return saved;
+    const kode = e.lonnskode || e.stilling || "";
+    if (isAndreTimerStilling(kode)) {
+      return calcHours(e).raw || 0;
+    }
+    // Tar også med "EKSTRA TIMER" for lærere og andre stillinger
+    if (e.ansatt === "EKSTRA TIMER") {
+      return calcHours(e).net || calcHours(e).raw || 0;
+    }
+    return 0;
+  };
+
+  // Finn alle rader der det er ført "andre timer" > 0 (enten lagret eller via stilling/lønnskode)
   const rowsWithAndreTimer = entries.filter(e => {
-    const t = parseFloat(String(e.andreTimer ?? "").replace(",", "."));
     const navn = getPersonNavn(e);
-    return navn && !isNaN(t) && t > 0;
+    return navn && getTimer(e) > 0;
   });
 
-  if (rowsWithAndreTimer.length === 0) {
+if (rowsWithAndreTimer.length === 0) {
+    if (tabsEl) tabsEl.innerHTML = "";
     sumBar.innerHTML = `<div>Ansatte med andre timer i ${currentYear}: <strong>0</strong></div><div>Totalt: <strong>0,00</strong> t</div>`;
     container.innerHTML = `<p style="color:#667085; padding:12px;">Ingen timer registrert ennå. Skriv inn et tall i kolonnen <strong>Andre timer</strong> i kalenderen for å opprette en timeliste automatisk.</p>`;
+    document.getElementById("ansattPendingBadge")?.classList.add("hidden");
     return;
   }
 
-  // Grupper per ansatt/person
+const totalAnsattPending = rowsWithAndreTimer.filter(
+    e => e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt"
+  ).length;
+  const ansattBadge = document.getElementById("ansattPendingBadge");
+  if (ansattBadge) {
+    ansattBadge.textContent = totalAnsattPending;
+    ansattBadge.classList.toggle("hidden", totalAnsattPending === 0);
+  }
+  // Grupper per ansatt/person (beholder referansen til selve entry-objektet!)
   const byAnsatt = new Map();
   let grandTotal = 0;
 
   rowsWithAndreTimer.forEach(e => {
-    const t = parseFloat(String(e.andreTimer).replace(",", ".")) || 0;
+    const t = getTimer(e);
     const navn = getPersonNavn(e);
     grandTotal += t;
     if (!byAnsatt.has(navn)) byAnsatt.set(navn, []);
-    byAnsatt.get(navn).push({ ...e, _timer: t });
+    byAnsatt.get(navn).push(e);
   });
 
   const sortedNames = Array.from(byAnsatt.keys()).sort((a, b) => a.localeCompare(b, "nb"));
@@ -1267,19 +1367,63 @@ function renderAnsattTimeliste() {
     <div>Totalt: <strong>${fmtNum(grandTotal)}</strong> t</div>
   `;
 
-  container.innerHTML = sortedNames.map(navn => {
-    const list = byAnsatt.get(navn).sort((a, b) => a.dato.localeCompare(b.dato));
-    const sum = list.reduce((acc, x) => acc + x._timer, 0);
-    const ansattInfo = ansatte.find(a => a.navn === navn);
-    const hovedStilling = ansattInfo?.stilling || list[0]?.stilling || "";
+  // Sett aktiv fane
+  if (!selectedAnsattTab || (selectedAnsattTab !== "__ALL__" && selectedAnsattTab !== "__SUMMARY__" && !sortedNames.includes(selectedAnsattTab))) {
+    selectedAnsattTab = sortedNames[0];
+  } else if (selectedAnsattTab === "__SUMMARY__") {
+    selectedAnsattTab = sortedNames[0];
+  }
 
-    // Regn ut delsum per Lønnskode / kategori
-    const sumByKategori = new Map();
-    list.forEach(item => {
-      const kat = item.lonnskode || item.stilling || "Ikke angitt";
-      sumByKategori.set(kat, (sumByKategori.get(kat) || 0) + item._timer);
+  // Tegn faner per ansatt
+  if (tabsEl) {
+    tabsEl.innerHTML = "";
+    sortedNames.forEach(navn => {
+      const pendingCount = byAnsatt.get(navn).filter(
+        e => e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt"
+      ).length;
+
+      const btn = document.createElement("button");
+      btn.className = "sub-tab" + (selectedAnsattTab === navn ? " active" : "");
+      btn.innerHTML = `${escapeHtml(navn)}${pendingCount > 0 ? `<span class="sub-tab-badge" title="Ikke ført i Timeplan">${pendingCount}</span>` : ""}`;
+      btn.addEventListener("click", () => {
+        selectedAnsattTab = navn;
+        renderAnsattTimeliste();
+      });
+      tabsEl.appendChild(btn);
     });
 
+    const allBtn = document.createElement("button");
+    allBtn.className = "sub-tab" + (selectedAnsattTab === "__ALL__" ? " active" : "");
+    allBtn.textContent = "Alle ansatte";
+    allBtn.addEventListener("click", () => {
+      selectedAnsattTab = "__ALL__";
+      renderAnsattTimeliste();
+    });
+    tabsEl.appendChild(allBtn);
+  }
+
+  container.innerHTML = "";
+  const namesToShow = selectedAnsattTab === "__ALL__" ? sortedNames : [selectedAnsattTab];
+
+  namesToShow.forEach(navn => {
+    const allList = byAnsatt.get(navn) || [];
+    const totalHours = allList.reduce((sum, e) => sum + getTimer(e), 0);
+    const pendingCount = allList.filter(e => e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt").length;
+    const ansattInfo = ansatte.find(a => a.navn === navn);
+    const hovedStilling = ansattInfo?.stilling || allList[0]?.stilling || "";
+
+    const batchNums = [...new Set(allList.filter(e => e.ansattBatch).map(e => e.ansattBatch))].sort((a, b) => a - b);
+    const maxBatch = batchNums.length > 0 ? Math.max(...batchNums) : 0;
+    const unbatched = allList
+      .filter(e => !e.ansattBatch)
+      .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+
+    // Delsum per lønnskode / kategori
+    const sumByKategori = new Map();
+    allList.forEach(item => {
+      const kat = item.lonnskode || item.stilling || "Ikke angitt";
+      sumByKategori.set(kat, (sumByKategori.get(kat) || 0) + getTimer(item));
+    });
     const delsumHtml = Array.from(sumByKategori.entries())
       .sort((a, b) => a[0].localeCompare(b[0], "nb"))
       .map(([kat, t]) => `
@@ -1288,45 +1432,186 @@ function renderAnsattTimeliste() {
         </span>
       `).join("");
 
-    const rowsHtml = list.map(item => `
-      <tr>
-        <td class="center" style="white-space:nowrap">${formatDateNO(item.dato)}</td>
-        <td class="center">${escapeHtml(item.fra || "")}${item.fra && item.til ? "–" : ""}${escapeHtml(item.til || "")}</td>
-        <td>${escapeHtml(item.lonnskode || item.stilling || "Ikke angitt")}</td>
-        <td>${escapeHtml(item.aarsak || (item.ansatt === "EKSTRA TIMER" ? "Ekstra timer" : ""))}</td>
-        <td class="num"><strong>${fmtNum(item._timer)}</strong></td>
-        <td>${escapeHtml(item.notat || "")}</td>
-      </tr>
-    `).join("");
-
-    return `
-      <div class="ansatt-timeliste-card" style="margin-bottom:18px; border:1px solid #d0d5dd; border-radius:8px; overflow:hidden;">
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#f2f4f7; font-weight:600;">
-          <span>${escapeHtml(navn)} ${hovedStilling ? `<span style="font-weight:400; color:#667085;">(${escapeHtml(hovedStilling)})</span>` : ""}</span>
-          <span>Sum: ${fmtNum(sum)} t</span>
-        </div>
-        <table style="width:100%; border-collapse:collapse;">
+    const card = document.createElement("div");
+    card.className = "vikar-card";
+    card.innerHTML = `
+      <div class="vikar-card-header">
+        <h3>${escapeHtml(navn)} ${hovedStilling ? `<span style="font-weight:400; color:#667085; font-size:0.9rem;">(${escapeHtml(hovedStilling)})</span>` : ""}</h3>
+        <span class="vikar-card-meta">
+          ${allList.length} oppføring${allList.length === 1 ? "" : "er"} · Total: ${fmtNum(totalHours)} t
+          ${pendingCount > 0 ? `· <span class="text-red">${pendingCount} ikke ført i Timeplan</span>` : `· <span style="color:#1a7f37">Alt ført i Timeplan ✓</span>`}
+        </span>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0;">
+        <table>
           <thead>
-            <tr style="background:#f9fafb; font-size:0.85rem;">
-              <th style="padding:6px 10px;">Dato</th>
-              <th style="padding:6px 10px;">Tid</th>
-              <th style="padding:6px 10px;">Lønnskode / kategori</th>
-              <th style="padding:6px 10px;">Årsak</th>
-              <th style="padding:6px 10px;" class="num">Timer</th>
-              <th style="padding:6px 10px;">Notat</th>
+            <tr>
+              <th>Dato</th>
+              <th>Fra kl</th>
+              <th>Til kl</th>
+              <th>Lønnskode / kategori</th>
+              <th class="num" style="padding-right:16px;">Timer</th>
+              <th style="padding-left:12px;">Årsak</th>
+              <th>Notat</th>
+              <th>Lagt inn i Timeplan</th>
+              <th class="center">Periode</th>
             </tr>
           </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
+          <tbody></tbody>
         </table>
-        <div style="padding:8px 14px; background:#f9fafb; border-top:1px solid #eaecf0;">
-          <span style="font-size:0.82rem; color:#667085; margin-right:6px;">Delsum per kategori:</span>
-          ${delsumHtml}
-        </div>
+      </div>
+      <div style="padding:8px 14px; background:#f9fafb; border-top:1px solid #eaecf0;">
+        <span style="font-size:0.82rem; color:#667085; margin-right:6px;">Delsum per kategori:</span>
+        ${delsumHtml}
       </div>
     `;
-  }).join("");
+
+    const tbody = card.querySelector("tbody");
+
+    const appendEntryRow = (entry, isNewAfterBatch) => {
+      const t = getTimer(entry);
+      const kode = entry.lonnskode || entry.stilling || "Ikke angitt";
+      const isOvertid = isOvertidStilling(kode);
+      const kodeHtml = isOvertid
+        ? `<span style="color:#b42318; font-weight:700;">${escapeHtml(kode)}</span>`
+        : escapeHtml(kode);
+
+      const tr = document.createElement("tr");
+      if (isNewAfterBatch) tr.className = "row-new-pending";
+      else if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") tr.className = "row-done";
+
+      const periodeCell = entry.ansattBatch
+        ? `P${entry.ansattBatch}`
+        : `<button class="btn-sum-here" title="Summer alle usummerte rader opp til og med ${formatDateNO(entry.dato)} som P${maxBatch + 1}">Σ Hit</button>`;
+
+      tr.innerHTML = `
+        <td class="center" style="white-space:nowrap">
+          ${formatDateNO(entry.dato)}${isNewAfterBatch ? '<span class="badge-new">Ny</span>' : ""}
+        </td>
+        <td class="center">${escapeHtml(entry.fra || "")}</td>
+        <td class="center">${escapeHtml(entry.til || "")}</td>
+        <td>${kodeHtml}</td>
+        <td class="num" style="padding-right:16px;"><strong>${fmtNum(t)}</strong></td>
+        <td style="padding-left:12px;">${escapeHtml(entry.aarsak || (entry.ansatt === "EKSTRA TIMER" ? "Ekstra timer" : ""))}</td>
+        <td>${escapeHtml(entry.notat || "")}</td>
+        <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
+        <td class="center">${periodeCell}</td>
+      `;
+
+      tr.querySelector('[data-field="timeplan"]').addEventListener("change", (ev) => {
+        entry.timeplan = ev.target.value;
+        saveEntries(); renderAll();
+      });
+
+      tr.querySelector(".btn-sum-here")?.addEventListener("click", () => {
+        const cutoffIdx = unbatched.indexOf(entry);
+        if (cutoffIdx === -1) return;
+        const nextBatchNum = maxBatch + 1;
+        unbatched.slice(0, cutoffIdx + 1).forEach(e => { e.ansattBatch = nextBatchNum; });
+        saveEntries(); renderAll();
+      });
+
+      tbody.appendChild(tr);
+    };
+
+    batchNums.forEach(bNum => {
+      const bList = allList
+        .filter(e => e.ansattBatch === bNum)
+        .sort((a, b) => a.dato.localeCompare(b.dato) || (a.fra || "").localeCompare(b.fra || ""));
+
+      const periodeKey = `ansatt-${navn}-P${bNum}`;
+      const allInTimeplan = bList.every(e => e.timeplan === "Ja" || e.timeplan === "Ikke aktuelt");
+
+      const isCollapsed = periodeOpenOverride.has(periodeKey)
+        ? !periodeOpenOverride.get(periodeKey)
+        : allInTimeplan;
+
+      let bHours = 0;
+      bList.forEach(entry => {
+        bHours += getTimer(entry);
+        if (!isCollapsed) appendEntryRow(entry, false);
+      });
+
+      const subTr = document.createElement("tr");
+      subTr.className = allInTimeplan ? "row-subtotal row-subtotal-done" : "row-subtotal";
+      subTr.style.cursor = "pointer";
+      subTr.title = isCollapsed ? "Klikk for å vise oppføringene" : "Klikk for å minimere oppføringene";
+      subTr.innerHTML = `
+        <td colspan="4">
+          <span class="week-toggle-icon">${isCollapsed ? "▸" : "▾"}</span>
+          Del-sum P${bNum} (${formatDateNO(bList[0].dato)} – ${formatDateNO(bList[bList.length - 1].dato)}, ${bList.length} oppføring${bList.length === 1 ? "" : "er"})
+        </td>
+        <td class="num" style="padding-right:16px;">${fmtNum(bHours)}</td>
+        <td colspan="2" style="padding-left:12px; font-weight:400; font-size:12px;">
+          ${allInTimeplan
+            ? "✓ Alle lagt inn i Timeplan (klikk for å se detaljer)"
+            : "Låst summering (nye oppføringer med eldre dato legges under denne)"}
+        </td>
+        <td colspan="2" style="text-align:right; white-space:nowrap;">
+          ${!allInTimeplan
+            ? `<button class="btn-sum btn-mark-ja" title="Sett alle oppføringer i P${bNum} til Ja i Timeplan">✓ Sett alle til Ja</button>`
+            : ""}
+          <button class="btn-icon btn-unlock-batch" title="Løs opp denne del-summen">✕</button>
+        </td>
+      `;
+
+      subTr.addEventListener("click", (ev) => {
+        if (ev.target.closest("button")) return;
+        periodeOpenOverride.set(periodeKey, isCollapsed);
+        renderAll();
+      });
+
+      subTr.querySelector(".btn-mark-ja")?.addEventListener("click", () => {
+        bList.forEach(e => { e.timeplan = "Ja"; });
+        periodeOpenOverride.delete(periodeKey);
+        saveEntries(); renderAll();
+      });
+
+      subTr.querySelector(".btn-unlock-batch").addEventListener("click", () => {
+        if (!confirm(`Vil du løse opp del-sum P${bNum} for ${navn}? (Timene blir ikke slettet.)`)) return;
+        bList.forEach(e => { e.ansattBatch = null; });
+        periodeOpenOverride.delete(periodeKey);
+        saveEntries(); renderAll();
+      });
+
+      tbody.appendChild(subTr);
+    });
+
+    if (unbatched.length > 0) {
+      const lastBatchNum = batchNums.length > 0 ? batchNums[batchNums.length - 1] : null;
+      const lastBatchDates = lastBatchNum
+        ? allList.filter(e => e.ansattBatch === lastBatchNum).map(e => e.dato).sort()
+        : [];
+      const lastBatchMaxDate = lastBatchDates.length > 0
+        ? lastBatchDates[lastBatchDates.length - 1]
+        : null;
+
+      const unbatchedHours = unbatched.reduce((s, e) => s + getTimer(e), 0);
+      unbatched.forEach(entry => {
+        const isEtterregistrert = Boolean(lastBatchMaxDate && entry.dato <= lastBatchMaxDate);
+        appendEntryRow(entry, isEtterregistrert);
+      });
+
+      const actionTr = document.createElement("tr");
+      actionTr.style.background = "#f8f9fb";
+      actionTr.innerHTML = `
+        <td colspan="4" style="font-weight:600; color:#57606a;">
+          ${batchNums.length > 0 ? "Nye / etterregistrerte oppføringer:" : "Ikke summert ennå:"} ${unbatched.length}
+        </td>
+        <td class="num" style="font-weight:700; padding-right:16px;">${fmtNum(unbatchedHours)}</td>
+        <td colspan="4" style="text-align:right; padding-right:8px;">
+          <button class="btn-sum btn-close-batch">Σ Summer nye som P${maxBatch + 1}</button>
+        </td>
+      `;
+      actionTr.querySelector(".btn-close-batch").addEventListener("click", () => {
+        unbatched.forEach(e => { e.ansattBatch = maxBatch + 1; });
+        saveEntries(); renderAll();
+      });
+      tbody.appendChild(actionTr);
+    }
+
+    container.appendChild(card);
+  });
 }
 
 

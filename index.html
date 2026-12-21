@@ -79,12 +79,12 @@
     </div>
   </header>
 
-  <!-- HOVEDFANER -->
+<!-- HOVEDFANER -->
   <nav class="tabs">
     <button class="tab active" data-tab="kalender">Kalender</button>
     <button class="tab" data-tab="ukevisning">Uke-visning <span id="weekNeedBadge" class="sub-tab-badge hidden">0</span></button>
-    <button class="tab" data-tab="oversikt">Timeliste</button>
-    <button class="tab" data-tab="ansatttimeliste">Timeliste ansatte</button>
+    <button class="tab" data-tab="oversikt">Timeliste vikarer <span id="vikarPendingBadge" class="sub-tab-badge hidden">0</span></button>
+    <button class="tab" data-tab="ansatttimeliste">Timeliste ansatte <span id="ansattPendingBadge" class="sub-tab-badge hidden">0</span></button>
     <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
     <button class="tab" data-tab="vikarer">Vikarer</button>
@@ -212,7 +212,11 @@
 
 <!-- FANE: TIMELISTE ANSATTE -->
 <section id="tab-ansatttimeliste" class="tab-content">
+  <div class="panel-header">
+    <h2>Timeliste ansatte (andre timer)</h2>
+  </div>
   <div class="summary-bar" id="ansattTimelisteSummary"></div>
+  <div class="sub-tabs" id="ansattTimelisteTabs"></div>
   <div id="ansattTimelisteBody"></div>
 </section>
 
