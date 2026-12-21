@@ -2,9 +2,19 @@ import { PLANLEGGINGSDAGER } from "../data/planleggingsdager.js";
 import { SKOLEFERIER, SOMMERFERIE_UKER, getNorskeFridager } from "../data/ferie.js";
 
 export const ARSAKER = [
-  "", "Sykemelding", "Egenmelding", "Fravær svangerskap",
-  "Rett til perm. m. lønn", "Perm uten lønn", "Andre permisjoner",
-  "Kurs med mer", "Møter med mer", "Syk/omsorg", "Avspasering/ferie"
+"", 
+"Sykemelding", 
+"Egenmelding", 
+"Sykt barn/passer", 
+"Fravær svangerskap", 
+"Perm UTEN lønn", 
+"Perm med lønn", 
+"Avspasering",
+"Ferie", 
+"Senior (6. ferieuke)", 
+"Andre permisjoner", 
+"Kurs med mer", 
+"Møter med mer"
 ];
 
 export const TRINN_VALG = [
@@ -17,7 +27,13 @@ export const TRINN_VALG = [
   "3.tr.-ass."
 ];
 
-export const STILLING_VALG = [
+export const GRUNN_STILLING_VALG = [
+  "Lærer",
+  "Fagarbeider",
+  "Skoleadmin"
+];
+
+export const LONNSKODE_VALG = [
   "Lærer",
   "Lærer - IKKE undervisning",
   "Lærer - overtid 50%",
@@ -29,16 +45,18 @@ export const STILLING_VALG = [
   "Skoleadmin"
 ];
 
-export function isAndreTimerStilling(stilling = "") {
+export const STILLING_VALG = LONNSKODE_VALG; // beholdes for bakoverkompatibilitet
+
+export function isAndreTimerStilling(kode = "") {
   return (
-    stilling === "Fagarbeider" ||
-    stilling === "Lærer - IKKE undervisning" ||
-    stilling === "Skoleadmin"
+    kode === "Fagarbeider" ||
+    kode === "Lærer - IKKE undervisning" ||
+    kode === "Skoleadmin"
   );
 }
 
-export function isOvertidStilling(stilling = "") {
-  return String(stilling).includes("overtid");
+export function isOvertidStilling(kode = "") {
+  return String(kode).includes("overtid");
 }
 
 export const DAY_NAMES = ["søn", "man", "tirs", "ons", "tors", "fre", "lør"];
@@ -136,7 +154,8 @@ export function calcHours(entry) {
   if (raw === null) return { raw: null, net: null, isOverride: false };
 
   let net = raw;
-  if (entry.stilling === "Lærer" || String(entry.stilling).startsWith("Lærer - overtid")) {
+  const kode = entry.lonnskode || entry.stilling || "";
+  if (kode === "Lærer" || String(kode).startsWith("Lærer - overtid")) {
     const lille = Math.max(0, Math.min(e, 10 * 60 + 15) - Math.max(s, 10 * 60));
     const store = Math.max(0, Math.min(e, 11 * 60 + 45) - Math.max(s, 11 * 60));
     net = Math.max(0, raw - (lille + store) / 60);
