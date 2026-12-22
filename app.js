@@ -37,7 +37,14 @@ import {
   saveListsToStorage
 } from "./js/storage.js";
 
-import { calcEmployeeDayHours, getEmployeeDayStartEnd } from "./js/schedules.js";
+import {
+  EMPLOYEE_SCHEDULES,
+  setActiveSchedules,
+  getEmployeeDayPeriods,
+  calcEmployeeDayHours,
+  getEmployeeDayStartEnd
+} from "./js/schedules.js";
+
 // --- Tilstand ---
 let currentYear = 2027;
 let ansatte = [];
@@ -65,6 +72,56 @@ async function loadData() {
   entries = data.entries;
   renderAll();
 }
+
+let employeeSchedules = loadEmployeeSchedules();
+let selectedAnsattSubTab = "info";
+
+function loadEmployeeSchedules() {
+  try {
+    const saved = localStorage.getItem("employeeSchedules");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      setActiveSchedules(parsed);
+      return parsed;
+    }
+  } catch (e) {}
+  // Dyp kopi av standardverdien slik at originalen ikke overskrives
+  const copy = JSON.parse(JSON.stringify(EMPLOYEE_SCHEDULES));
+  setActiveSchedules(copy);
+  return copy;
+}
+
+function saveEmployeeSchedules() {
+  localStorage.setItem("employeeSchedules", JSON.stringify(employeeSchedules));
+  setActiveSchedules(employeeSchedules);
+  // Hvis du vil lagre i Firestore i tillegg, kan du kalle Firestore-lagringsfunksjonen din her
+}
+
+document.querySelectorAll("[data-ansatt-sub]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedAnsattSubTab = btn.dataset.ansattSub;
+    document.querySelectorAll("[data-ansatt-sub]").forEach(b =>
+      b.classList.toggle("active", b.dataset.ansattSub === selectedAnsattSubTab)
+    );
+    document.getElementById("ansattSubInfo")?.classList.toggle("hidden", selectedAnsattSubTab !== "info");
+    document.getElementById("ansattSubTimeplan")?.classList.toggle("hidden", selectedAnsattSubTab !== "timeplan");
+    document.getElementById("ansattSubTrinnplan")?.classList.toggle("hidden", selectedAnsattSubTab !== "trinnplan");
+    if (selectedAnsattSubTab === "timeplan") renderAnsattTimeplan();
+    if (selectedAnsattSubTab === "trinnplan") renderTrinnPlan();
+  });
+});
+
+
+document.getElementById("trinnPlanSelect")?.addEventListener("change", () => renderTrinnPlan());
+document.getElementById("trinnPlanDate")?.addEventListener("change", () => renderTrinnPlan());
+document.getElementById("btnPrintTrinnplan")?.addEventListener("click", () => printTrinnPlan());
+
+document.getElementById("btnResetSchedules")?.addEventListener("click", () => {
+  if (!confirm("Vil du tilbakestille alle timeplaner til standardverdier? Eksisterende fravær blir ikke endret.")) return;
+  employeeSchedules = JSON.parse(JSON.stringify(EMPLOYEE_SCHEDULES));
+  saveEmployeeSchedules();
+  renderAnsattTimeplan();
+});
 
 const saveLists = () => saveListsToStorage(ansatte, vikarer);
 const saveEntries = () => saveEntriesToStorage(currentYear, entries);
@@ -169,6 +226,8 @@ function renderKalender() {
     "Fagarbeider - overtid 100%",
     "Skoleadmin"
   ];
+
+
 
   const trashSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
   const sortedAnsattNavn = [...ansatte.map(a => a.navn).sort((a, b) => a.localeCompare(b, "nb")), "EKSTRA TIMER"];
@@ -1705,6 +1764,355 @@ const totalAnsattPending = rowsWithAndreTimer.filter(
   });
 }
 
+
+function renderAnsattTimeplan() {
+  const container = document.getElementById("ansattTimeplanContainer");
+  if (!container) return;
+
+  const dager = [
+    { nr: 1, navn: "Mandag" },
+    { nr: 2, navn: "Tirsdag" },
+    { nr: 3, navn: "Onsdag" },
+    { nr: 4, navn: "Torsdag" },
+    { nr: 5, navn: "Fredag" }
+  ];
+
+  const sortedAnsatte = [...ansatte].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+
+  const rowsHtml = sortedAnsatte.map(a => {
+    // Sørg for at nye ansatte får standard full timeplan hvis de ikke finnes fra før
+    if (!employeeSchedules[a.navn]) {
+      employeeSchedules[a.navn] = {
+        1: [45, 45, 45, 45, 60],
+        2: [45, 45, 45, 45, 45],
+        3: [45, 45, 45, 45, 45],
+        4: [45, 45, 45, 45, 45],
+        5: [45, 45, 45, 45, 45]
+      };
+    }
+
+    const sched = employeeSchedules[a.navn];
+
+    // Hvis ansatt har periodeplan (f.eks. Malin og Markus), vis en tydelig info-rad i stedet for å krasje
+    if (Array.isArray(sched)) {
+      const info = sched.map(p => {
+        const tekst = p.notat ? ` (${p.notat})` : "";
+        return `${p.fra}–${p.til}${tekst}`;
+      }).join(" · ");
+
+      return `
+        <tr>
+          <td style="white-space:nowrap;"><strong>${escapeHtml(a.navn)}</strong></td>
+          <td colspan="5" style="font-size:12px; color:#475467; background:#f8fafc;">
+            <strong>Periodeplan (styres i schedules.js):</strong> ${escapeHtml(info)}
+          </td>
+          <td class="num" style="white-space:nowrap; color:#667085;">Periode</td>
+        </tr>
+      `;
+    }
+
+    let totalMin = 0;
+
+    const dayCells = dager.map(d => {
+      const rawVals = sched[d.nr];
+      const vals = Array.isArray(rawVals) ? rawVals : [45, 45, 45, 45, d.nr === 1 ? 60 : 45];
+      const dayMin = vals.reduce((s, v) => s + (Number(v) || 0), 0);
+      totalMin += dayMin;
+
+      const inputs = vals.map((minVal, idx) => {
+        const num = Number(minVal) || 0;
+        const fullMin = (d.nr === 1 && idx === 4) ? 60 : 45;
+        let stateClass = "";
+        if (num === 0) stateClass = "tp-zero";
+        else if (num < fullMin) stateClass = "tp-partial";
+
+        return `
+          <input
+            type="number"
+            min="0"
+            max="60"
+            class="tp-min-input ${stateClass}"
+            data-ansatt="${escapeHtml(a.navn)}"
+            data-dag="${d.nr}"
+            data-time="${idx}"
+            value="${minVal}"
+            title="${escapeHtml(d.navn)} ${idx + 1}. time (minutter)"
+          />
+        `;
+      }).join("");
+
+      return `
+        <td class="tp-day-cell">
+          <div class="tp-inputs-row">${inputs}</div>
+          <div class="tp-day-sum">${fmtNum(dayMin / 60)} t</div>
+        </td>
+      `;
+    }).join("");
+
+    return `
+      <tr>
+        <td style="white-space:nowrap;"><strong>${escapeHtml(a.navn)}</strong></td>
+        ${dayCells}
+        <td class="num" style="white-space:nowrap;"><strong>${fmtNum(totalMin / 60)} t</strong></td>
+      </tr>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table class="tp-table">
+        <thead>
+          <tr>
+            <th>Ansatt</th>
+            ${dager.map(d => `<th class="center">${d.navn}<br><small style="font-weight:400;">1. – 5. time (min)</small></th>`).join("")}
+            <th class="num">Ukesum</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  // Lagre umiddelbart når et tall endres
+  container.querySelectorAll(".tp-min-input").forEach(input => {
+    input.addEventListener("change", (ev) => {
+      const navn = ev.target.dataset.ansatt;
+      const dag = Number(ev.target.dataset.dag);
+      const timeIdx = Number(ev.target.dataset.time);
+      const val = Math.max(0, Math.min(60, Number(ev.target.value) || 0));
+
+      if (!Array.isArray(employeeSchedules[navn])) {
+        employeeSchedules[navn][dag][timeIdx] = val;
+        saveEmployeeSchedules();
+        renderAnsattTimeplan();
+      }
+    });
+  });
+}
+
+function getMondayOfWeekISO(datoISO) {
+  const [y, m, day] = String(datoISO).split("-").map(Number);
+  const d = new Date(y, (m || 1) - 1, day || 1);
+  const jsDay = d.getDay(); // 0=søn, 1=man ... 6=lør
+  const diff = jsDay === 0 ? -6 : 1 - jsDay;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function getSelectedTrinnPlanDate() {
+  const input = document.getElementById("trinnPlanDate");
+  if (input && !input.value) {
+    input.value = toISO(new Date());
+  }
+  return input?.value || toISO(new Date());
+}
+function shiftTrinnPlanDate(days) {
+  const input = document.getElementById("trinnPlanDate");
+  const cur = getSelectedTrinnPlanDate();
+  const [y, m, d] = cur.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  dt.setDate(dt.getDate() + days);
+  if (input) input.value = toISO(dt);
+  renderTrinnPlan();
+}
+
+document.getElementById("btnTrinnPrevWeek")?.addEventListener("click", () => shiftTrinnPlanDate(-7));
+document.getElementById("btnTrinnNextWeek")?.addEventListener("click", () => shiftTrinnPlanDate(7));
+document.getElementById("btnTrinnThisWeek")?.addEventListener("click", () => {
+  const input = document.getElementById("trinnPlanDate");
+  if (input) input.value = toISO(new Date());
+  renderTrinnPlan();
+});
+
+function getISOWeekNr(dateObj) {
+  const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function parseTimeToMin(hhmm) {
+  if (!hhmm || !hhmm.includes(":")) return null;
+  const [h, m] = hhmm.trim().split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function getAbsenceForPeriod(ansattNavn, datoISO, pFra, pTil) {
+  const dayAbsences = entries.filter(e =>
+    (e.dato || "") === datoISO &&
+    (e.ansatt || "").trim() === (ansattNavn || "").trim()
+  );
+  if (dayAbsences.length === 0) return null;
+
+  const pStart = parseTimeToMin(pFra);
+  const pEnd = parseTimeToMin(pTil);
+
+  for (const e of dayAbsences) {
+    // Hvis verken fra eller til er utfylt, regnes personen som borte hele dagen
+    if (!e.fra && !e.til) return e;
+
+    const eStart = parseTimeToMin(e.fra) ?? 0;
+    const eEnd = parseTimeToMin(e.til) ?? 24 * 60;
+
+    // Overlapper fraværet med denne skoletimen?
+    if (pStart !== null && pEnd !== null && eStart < pEnd && eEnd > pStart) {
+      return e;
+    }
+  }
+  return null;
+}
+
+function buildTrinnPlanHtml(trinnNavn, datoISO) {
+  const refDate = datoISO || getSelectedTrinnPlanDate();
+  const monday = getMondayOfWeekISO(refDate);
+
+  const dayNames = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"];
+  const dager = dayNames.map((navn, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const iso = toISO(d);
+    const shortDate = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return { nr: i + 1, navn, iso, shortDate };
+  });
+
+  const tider = [
+    { nr: 1, label: "1. time", fra: "08:30", til: "09:15", tid: "08:30–09:15" },
+    { nr: 2, label: "2. time", fra: "09:15", til: "10:00", tid: "09:15–10:00" },
+    { nr: 3, label: "3. time", fra: "10:15", til: "11:00", tid: "10:15–11:00" },
+    { nr: 4, label: "4. time", fra: "11:45", til: "12:30", tid: "11:45–12:30" },
+    { nr: 5, label: "5. time", fra: "12:30", til: "13:15", tid: "12:30–13:15 (man 13:30)" }
+  ];
+
+  // Filtrer ansatte på valgt trinn (kun Lærer og Fagarbeider)
+  const trinnAnsatte = ansatte
+    .filter(a => (a.trinn || "").trim() === trinnNavn && (a.stilling === "Lærer" || a.stilling === "Fagarbeider"))
+    .sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
+
+  // Finn ut om noen har samme fornavn på trinnet
+  const firstNameCount = {};
+  trinnAnsatte.forEach(a => {
+    const first = (a.navn || "").trim().split(/\s+/)[0];
+    firstNameCount[first] = (firstNameCount[first] || 0) + 1;
+  });
+
+  const formatShortName = (fullName) => {
+    const parts = (fullName || "").trim().split(/\s+/);
+    if (parts.length === 0) return "";
+    if (parts.length === 1 || firstNameCount[parts[0]] === 1) return parts[0];
+    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+  };
+
+  const rowsHtml = tider.map((t, idx) => {
+    const dayCells = dager.map(d => {
+      const fullMin = (d.nr === 1 && idx === 4) ? 60 : 45;
+      const pTil = (d.nr === 1 && idx === 4) ? "13:30" : t.til;
+
+      const present = trinnAnsatte
+        .map(a => {
+          const periods = getEmployeeDayPeriods(a.navn, d.iso);
+          const min = Number(periods?.[idx]?.min) || 0;
+          const absence = min > 0 ? getAbsenceForPeriod(a.navn, d.iso, t.fra, pTil) : null;
+          return { ...a, min, fullMin, absence };
+        })
+        .filter(a => a.min > 0);
+
+      const larere = present.filter(p => p.stilling === "Lærer");
+      const fag = present.filter(p => p.stilling === "Fagarbeider");
+
+      // Tell aktive (teller med vikar hvis det er satt opp vikar for fraværende)
+      const countActive = (list) => list.filter(p => !p.absence || (p.absence.vikar || "").trim()).length;
+      const activeL = countActive(larere);
+      const activeF = countActive(fag);
+      const badgeHtml = (larere.length || fag.length)
+        ? `<div class="tp-cell-badge" title="Til stede (inkl. vikar): ${activeL} lærere, ${activeF} fagarbeidere">${activeL}L / ${activeF}F</div>`
+        : "";
+
+      const renderName = (p) => {
+        const partial = p.min < p.fullMin ? ` <span class="tp-grid-min">(${p.min}m)</span>` : "";
+
+        if (p.absence) {
+          const vikarNavn = (p.absence.vikar || "").trim();
+          const vikarShort = vikarNavn ? vikarNavn.split(/\s+/)[0] : "";
+          const vikarHtml = vikarShort
+            ? ` <span class="tp-grid-vikar">→ ${escapeHtml(vikarShort)}</span>`
+            : ` <span class="tp-grid-novikar">(!)</span>`;
+          const tooltip = `${p.navn} – FRAVÆR${p.absence.aarsak ? ` (${p.absence.aarsak})` : ""}${vikarNavn ? ` | Vikar: ${vikarNavn}` : " | Uten vikar"}`;
+
+          return `<div class="tp-grid-name tp-grid-absent" title="${escapeHtml(tooltip)}"><span class="tp-strike">${escapeHtml(formatShortName(p.navn))}</span>${partial}${vikarHtml}</div>`;
+        }
+
+        return `<div class="tp-grid-name" title="${escapeHtml(p.navn)} – ${escapeHtml(p.stilling)} (${p.min} min)">${escapeHtml(formatShortName(p.navn))}${partial}</div>`;
+      };
+
+      const larerHtml = larere.length
+        ? `<div class="tp-grid-group tp-group-larer">${larere.map(renderName).join("")}</div>`
+        : "";
+      const fagHtml = fag.length
+        ? `<div class="tp-grid-group tp-group-fag">${fag.map(renderName).join("")}</div>`
+        : "";
+
+      return `<td class="trinn-cell">${badgeHtml}${(larerHtml || fagHtml) ? larerHtml + fagHtml : '<span class="trinn-empty">–</span>'}</td>`;
+    }).join("");
+
+    return `
+      <tr>
+        <td class="trinn-period-cell"><strong>${t.label}</strong><br><small>${t.tid}</small></td>
+        ${dayCells}
+      </tr>
+    `;
+  }).join("");
+
+  const ukeNr = getISOWeekNr(monday);
+  const ukePeriode = `${dager[0].shortDate}–${dager[4].shortDate}.${dager[4].iso.slice(0, 4)}`;
+
+  return `
+    <div class="trinn-plan-card">
+      <div class="trinn-plan-header">
+        <h3>Ukeplan – ${escapeHtml(trinnNavn)} <small style="font-weight:400; color:#475467;">· Uke ${ukeNr} (${ukePeriode})</small></h3>
+        <div class="trinn-legend">
+          <span class="tp-legend-item tp-legend-larer">● Lærer</span>
+          <span class="tp-legend-item tp-legend-fag">● Fagarbeider</span>
+          <span class="tp-legend-item tp-legend-absent">● Fravær</span>
+          <span class="tp-legend-item tp-legend-vikar">→ Vikar</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="trinn-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              ${dager.map(d => `<th>${d.navn} <small style="font-weight:400; opacity:0.85;">${d.shortDate}</small></th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderTrinnPlan() {
+  const container = document.getElementById("trinnPlanContainer");
+  if (!container) return;
+  const datoISO = getSelectedTrinnPlanDate();
+  const val = document.getElementById("trinnPlanSelect")?.value || "1. trinn";
+  const list = val === "ALLE" ? ["1. trinn", "2. trinn", "3. trinn"] : [val];
+  container.innerHTML = list.map(t => buildTrinnPlanHtml(t, datoISO)).join("");
+}
+
+function printTrinnPlan() {
+  const printArea = document.getElementById("printArea");
+  if (!printArea) return window.print();
+  const datoISO = getSelectedTrinnPlanDate();
+  const val = document.getElementById("trinnPlanSelect")?.value || "1. trinn";
+  const list = val === "ALLE" ? ["1. trinn", "2. trinn", "3. trinn"] : [val];
+  printArea.innerHTML = list.map(t => `<div class="trinn-print-page">${buildTrinnPlanHtml(t, datoISO)}</div>`).join("");
+  window.print();
+}
 
 // --- Fanebytte & knapper ---
 document.querySelectorAll(".tab").forEach(btn => {

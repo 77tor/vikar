@@ -188,25 +188,69 @@
       <div id="fravaerContainer"></div>
     </section>
 
-    <!-- FANE: ANSATTE -->
+<!-- FANE: ANSATTE -->
     <section id="tab-ansatte" class="tab-content">
-      <div class="panel-header">
-        <h2>Ansatte</h2>
-        <button id="btnAddAnsatt" class="btn btn-primary">+ Legg til ansatt</button>
+      <div class="sub-tabs" style="margin-bottom: 14px;">
+        <button type="button" class="sub-tab active" data-ansatt-sub="info">Ansatt info</button>
+        <button type="button" class="sub-tab" data-ansatt-sub="timeplan">Timeplan</button>
+        <button type="button" class="sub-tab" data-ansatt-sub="trinnplan">Ukeplan trinn</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Navn</th>
-              <th>Stilling</th>
-              <th>Trinn</th>
-              <th>Info / notat</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="ansatteBody"></tbody>
-        </table>
+
+      <!-- Underfane 1: Ansatt info -->
+      <div id="ansattSubInfo">
+        <div class="panel-header">
+          <h2>Ansatte</h2>
+          <button id="btnAddAnsatt" class="btn btn-primary">+ Legg til ansatt</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Navn</th>
+                <th>Stilling</th>
+                <th>Trinn</th>
+                <th>Info / notat</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ansatteBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Underfane 2: Timeplan -->
+      <div id="ansattSubTimeplan" class="hidden">
+        <div class="panel-header">
+          <h2>Timeplan</h2>
+          <button type="button" id="btnResetSchedules" class="btn btn-secondary">Tilbakestill til standard</button>
+        </div>
+        <p style="margin: 0 0 12px 0; font-size: 13px; color: #57606a;">
+          Endringer her lagres automatisk og gjelder <strong>kun nye registreringer</strong> – ingen tilbakevirkende kraft på eksisterende fravær.
+        </p>
+        <div id="ansattTimeplanContainer"></div>
+      </div>
+
+<!-- Underfane 3: Ukeplan trinn -->
+      <div id="ansattSubTrinnplan" class="hidden">
+        <div class="panel-header" style="flex-wrap:wrap; gap:8px;">
+          <h2>Ukeplan trinn</h2>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div class="trinn-week-nav">
+              <button type="button" id="btnTrinnPrevWeek" class="btn btn-secondary" title="Forrige uke" style="padding:5px 10px;">‹</button>
+              <input type="date" id="trinnPlanDate" class="btn btn-secondary" style="padding:5px 8px;" />
+              <button type="button" id="btnTrinnNextWeek" class="btn btn-secondary" title="Neste uke" style="padding:5px 10px;">›</button>
+              <button type="button" id="btnTrinnThisWeek" class="btn btn-secondary" style="padding:5px 10px;">Denne uken</button>
+            </div>
+            <select id="trinnPlanSelect" class="btn btn-secondary" style="padding:6px 10px;">
+              <option value="1. trinn">1. trinn</option>
+              <option value="2. trinn">2. trinn</option>
+              <option value="3. trinn">3. trinn</option>
+              <option value="ALLE">Alle trinn (1.–3. trinn)</option>
+            </select>
+            <button type="button" id="btnPrintTrinnplan" class="btn btn-primary">Skriv ut ukeplan</button>
+          </div>
+        </div>
+        <div id="trinnPlanContainer"></div>
       </div>
     </section>
 

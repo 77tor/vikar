@@ -257,73 +257,81 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .btn-mark-ja:hover { background: #ccead6; }
 tr.row-subtotal-done, tr.row-subtotal-done td { background-color: #ccead6 !important; color: #14532d; }
 tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b7e1c4 !important; }
+.btn-sum-here { background: transparent; color: #57606a; border: 1px dashed #c7ccd1; border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; }
+.btn-sum-here:hover { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; border-style: solid; }
 
-.btn-sum-here {
-  background: transparent;
-  color: #57606a;
-  border: 1px dashed #c7ccd1;
+/* ===== LAYOUT & TABELLER ===== */
+.vikar-card table th, .vikar-card table td { padding: 6px 10px; white-space: nowrap; }
+#tab-oversikt .vikar-card table td:nth-child(9), #tab-ansatttimeliste .vikar-card table td:nth-child(7) { white-space: normal; min-width: 140px; max-width: 320px; }
+#tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 1200px; margin-left: 0; margin-right: auto; }
+@media (max-width: 1320px) { #tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 100%; } }
+
+/* ===== DOBBELTBOOKING ===== */
+.vikar-conflict-cell select { color: #b42318; font-weight: 700; border-color: #f04438; background-color: #fef3f2; }
+.vikar-conflict-cell select option { color: #101828; font-weight: 400; background-color: #ffffff; }
+.vikar-conflict-cell select option:checked { color: #b42318; font-weight: 700; }
+
+/* ===== TIMEPLAN ===== */
+.tp-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.tp-table thead th { position: sticky; top: 0; z-index: 2; background: #14365d; color: #fff; padding: 10px 8px; border-right: 1px solid rgba(255, 255, 255, 0.15); }
+.tp-table thead th:last-child { border-right: none; }
+.tp-table tbody td { padding: 8px 6px; border-bottom: 1px solid #e4e7ec; border-right: 1px solid #eaecf0; vertical-align: middle; }
+.tp-table tbody td:last-child { border-right: none; background: #f8fafc; }
+.tp-table tbody tr:nth-child(even) td { background: #f9fafb; }
+.tp-table tbody tr:hover td { background: #eef4ff; }
+.tp-table th:first-child, .tp-table td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; border-right: 2px solid #d0d5dd; padding: 8px 12px; }
+.tp-table tbody tr:nth-child(even) td:first-child { background: #f9fafb; }
+.tp-table tbody tr:hover td:first-child { background: #eef4ff; }
+.tp-table thead th:first-child { z-index: 3; background: #14365d; }
+.tp-inputs-row { display: flex; gap: 3px; justify-content: center; }
+.tp-min-input { width: 38px; text-align: center; padding: 4px 2px; font-size: 12px; font-weight: 500; color: #101828; background: #fff; border: 1px solid #d0d5dd; border-radius: 5px; transition: border-color 0.15s, box-shadow 0.15s; -moz-appearance: textfield; }
+.tp-min-input::-webkit-outer-spin-button, .tp-min-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tp-min-input:focus { outline: none; border-color: #1f4e78; box-shadow: 0 0 0 2px rgba(31, 78, 120, 0.18); }
+.tp-min-input.tp-zero { background: #f2f4f7; color: #98a2b3; border-color: #e4e7ec; }
+.tp-min-input.tp-partial { background: #fffaeb; color: #b54708; border-color: #fedf89; font-weight: 700; }
+.tp-day-sum { text-align: center; font-size: 11px; font-weight: 600; color: #475467; margin-top: 4px; }
+
+.hidden { display: none !important; }
+
+/* ===== UKEPLAN TRINN (KOMPAKT TIMEPLAN) ===== */
+.trinn-plan-card { background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.trinn-plan-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.trinn-plan-header h3 { margin: 0; color: #14365d; font-size: 16px; }
+.trinn-legend { display: flex; gap: 12px; font-size: 12px; font-weight: 600; }
+.tp-legend-larer { color: #1d4ed8; }
+.tp-legend-fag { color: #15803d; }
+
+.trinn-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.trinn-table th { background: #14365d; color: #fff; padding: 6px 8px; text-align: left; border: 1px solid #14365d; font-size: 12px; }
+.trinn-table th:first-child { width: 125px; }
+.trinn-table td { border: 1px solid #d0d5dd; padding: 5px 7px; vertical-align: top; }
+.trinn-period-cell { background: #f8fafc; font-size: 11px; color: #344054; line-height: 1.3; }
+
+.tp-grid-group { display: flex; flex-wrap: wrap; gap: 2px 8px; line-height: 1.35; }
+.tp-group-larer { color: #1e3a8a; font-weight: 600; font-size: 11.5px; }
+.tp-group-fag { color: #166534; font-weight: 500; font-size: 11.5px; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #d0d5dd; }
+.tp-grid-name { white-space: nowrap; }
+.tp-grid-min { font-size: 10px; color: #b54708; font-weight: 700; }
+.tp-legend-absent { color: #b42318; }
+.tp-legend-vikar { color: #c2410c; }
+.tp-grid-absent { color: #b42318; font-weight: 600; }
+.tp-strike { text-decoration: line-through; opacity: 0.85; }
+.tp-grid-vikar { color: #c2410c; font-style: italic; font-weight: 700; }
+.tp-grid-novikar { color: #d92d20; font-weight: 700; }
+.trinn-empty { color: #98a2b3; font-size: 12px; }
+.trinn-week-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.trinn-cell { position: relative; }
+.tp-cell-badge {
+  float: right;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #475467;
+  background: #f2f4f7;
+  border: 1px solid #d0d5dd;
   border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.btn-sum-here:hover {
-  background: #e6f4ea;
-  color: #1a7f37;
-  border-color: #94d3a2;
-  border-style: solid;
-}
-
-/* Ryddigere og mer lesbar bredde på Timeliste og Timeliste ansatte på store skjermer */
-#tab-oversikt,
-#tab-ansatttimeliste {
-  max-width: 1280px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/* Gi tabellene litt strammere og jevnere lufting inni kortene */
-.vikar-card table th,
-.vikar-card table td {
-  padding: 6px 10px;
-  white-space: nowrap;
-}
-
-/* La Notat-kolonnen få bryte linje ved lange notater, så tabellen ikke blir unødig bred */
-#tab-oversikt .vikar-card table td:nth-child(9),
-#tab-ansatttimeliste .vikar-card table td:nth-child(7) {
-  white-space: normal;
-  min-width: 140px;
-  max-width: 320px;
-}
-
-/* På skjermer under 1320px brukes hele bredden som før */
-@media (max-width: 1320px) {
-  #tab-oversikt,
-  #tab-ansatttimeliste {
-    max-width: 100%;
-  }
-}
-
-/* Rød tekst og svak rød bakgrunn på selve vikar-feltet ved dobbeltbooking */
-.vikar-conflict-cell select {
-  color: #b42318;
-  font-weight: 700;
-  border-color: #f04438;
-  background-color: #fef3f2;
-}
-
-/* Men hold alle valgene inne i nedtrekkslisten i vanlig sort skrift */
-.vikar-conflict-cell select option {
-  color: #101828;
-  font-weight: 400;
-  background-color: #ffffff;
-}
-
-/* Valgfritt: la akkurat det navnet som er i konflikt beholde rød farge */
-.vikar-conflict-cell select option:checked {
-  color: #b42318;
-  font-weight: 700;
+  padding: 0 4px;
+  margin: 0 0 2px 4px;
+  line-height: 1.4;
 }
 
 /* ===== MOBIL ===== */
@@ -337,16 +345,18 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   .ba-day-row.ba-header { display: none; }
 }
 
-/* ===== UTSKRIFT ===== */
+/* ===== UTSKRIFT (ALT SAMLET) ===== */
 .print-only { display: none; }
 @media print {
-  @page { size: landscape; margin: 12mm; }
+  @page { size: A4 landscape; margin: 10mm; }
   .topbar, .tabs, .sub-tabs, #btnPrintVikarer, .btn-icon { display: none !important; }
   body { background: var(--white); }
   main { padding: 0; }
   .vikar-card { break-inside: avoid; border: 1px solid #999; }
   body > *:not(#printArea) { display: none !important; }
-  #printArea { display: block !important; font-family: Arial, sans-serif; color: #000; }
+
+  #printArea { display: block !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; font-family: Arial, sans-serif; color: #000; }
+  #printArea .table-wrap { overflow: visible !important; width: 100% !important; }
   #printArea h2 { margin: 0 0 4px; font-size: 18px; color: var(--dark-blue); }
   #printArea .print-meta { margin-bottom: 10px; font-size: 12px; color: #333; }
   #printArea table { width: 100%; border-collapse: collapse; font-size: 11px; }
@@ -357,4 +367,16 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   #printArea .print-need td { background: var(--row-need) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .print-done td { background: var(--row-done) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .print-unsure td { background: var(--row-unsure) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* Ukeplan trinn */
+  .trinn-print-page { page-break-after: always; width: 100% !important; }
+  .trinn-print-page:last-child { page-break-after: auto; }
+  .trinn-plan-card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
+  .trinn-plan-header { margin-bottom: 6px !important; }
+  .trinn-plan-header h3 { font-size: 14px !important; }
+  #printArea .trinn-table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
+  #printArea .trinn-table th:first-child, #printArea .trinn-table td:first-child { width: 105px !important; }
+  #printArea .trinn-table th { padding: 5px 6px !important; font-size: 11px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printArea .trinn-table td { padding: 4px 6px !important; vertical-align: top !important; word-wrap: break-word !important; }
+  .tp-group-larer, .tp-group-fag, .tp-grid-min, .tp-grid-absent, .tp-grid-vikar, .tp-grid-novikar { font-size: 10px !important; line-height: 1.3 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
