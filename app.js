@@ -50,6 +50,7 @@ let selectedAnsattTab = "__SUMMARY__";
 let calFilterStatus = "";
 let calFilterTrinn = "";
 let calFilterSearch = "";
+let selectedFravaerAarsak = "__ALL__";
 
 const weekOpenOverride = new Map();
 const periodeOpenOverride = new Map(); // nøkkel: "vikarNavn-P1" -> true (åpen) / false (lukket)
@@ -1178,8 +1179,48 @@ function renderFravaer() {
   });
 
   if (selectedAnsattTab === "__SUMMARY__") {
+    // Sjekk at valgt årsak fortsatt finnes
+    if (selectedFravaerAarsak !== "__ALL__" && !ARSAKER.includes(selectedFravaerAarsak)) {
+      selectedFravaerAarsak = "__ALL__";
+    }
+
+    // Bygg årsaks-faner
+    const aarsakTabsEl = document.createElement("div");
+    aarsakTabsEl.className = "sub-tabs";
+    aarsakTabsEl.style.margin = "8px 0 14px 0";
+
+    const totalAllCount = entries.filter(e => e.ansatt && e.ansatt !== "EKSTRA TIMER").length;
+    const allAarsakBtn = document.createElement("button");
+    allAarsakBtn.className = "sub-tab" + (selectedFravaerAarsak === "__ALL__" ? " active" : "");
+    allAarsakBtn.innerHTML = `Alle årsaker${totalAllCount > 0 ? `<span class="sub-tab-badge" style="background:#1f4e78;">${totalAllCount}</span>` : ""}`;
+allAarsakBtn.addEventListener("click", () => {
+      selectedAnsattTab = "__SUMMARY__";
+      selectedFravaerAarsak = "__ALL__";
+      renderFravaer();
+    });
+    aarsakTabsEl.appendChild(allAarsakBtn);
+
+    ARSAKER.forEach(aarsak => {
+      const count = entries.filter(e => e.ansatt && e.ansatt !== "EKSTRA TIMER" && (e.aarsak || "") === aarsak).length;
+      const btn = document.createElement("button");
+      btn.className = "sub-tab" + (selectedFravaerAarsak === aarsak ? " active" : "");
+      const label = aarsak || "Uten årsak";
+btn.innerHTML = `${escapeHtml(label)}${count > 0 ? `<span class="sub-tab-badge" style="background:#eef2f6;color:#344054;">${count}</span>` : ""}`;
+btn.addEventListener("click", () => {
+        selectedAnsattTab = "__SUMMARY__";
+        selectedFravaerAarsak = aarsak;
+        renderFravaer();
+      });
+      aarsakTabsEl.appendChild(btn);
+    });
+
+    // Filtrer statistikk etter valgt årsak
     const stats = sortedAnsatte.map(a => {
-      const list = entries.filter(e => e.ansatt === a.navn);
+      const list = entries.filter(e => {
+        if (e.ansatt !== a.navn) return false;
+        if (selectedFravaerAarsak !== "__ALL__" && (e.aarsak || "") !== selectedFravaerAarsak) return false;
+        return true;
+      });
       const hrs = list.reduce((sum, e) => sum + (calcHours(e).net || 0), 0);
       return { navn: a.navn, stilling: a.stilling, trinn: a.trinn || "", antall: list.length, timer: hrs };
     });
@@ -1189,8 +1230,14 @@ function renderFravaer() {
       .filter(s => s.antall > 0 || s.timer > 0)
       .sort((a, b) => b.timer - a.timer || b.antall - a.antall);
 
+const aarsakLabel = selectedFravaerAarsak || "Uten årsak";
+
+    const chartTitle = selectedFravaerAarsak === "__ALL__"
+      ? `Fravær i ${currentYear} – timer per ansatt (sortert høyest til lavest)`
+      : `Fravær i ${currentYear} (${aarsakLabel}) – timer per ansatt (sortert høyest til lavest)`;
+
     const chartHtml = medFravaer.length === 0
-      ? `<p style="margin:0;color:#57606a;">Ingen registrert fravær i ${currentYear} ennå.</p>`
+      ? `<p style="margin:0;color:#57606a;">Ingen registrert fravær${selectedFravaerAarsak !== "__ALL__" ? ` for «${escapeHtml(aarsakLabel)}»` : ""} i ${currentYear} ennå.</p>`
       : `<div class="bar-chart">
           ${medFravaer.map(s => {
             const pct = Math.max((s.timer / maxTimer) * 100, s.antall > 0 ? 2 : 0);
@@ -1205,7 +1252,8 @@ function renderFravaer() {
 
     container.innerHTML = `
       <div class="chart-card">
-        <h3>Fravær i ${currentYear} – timer per ansatt (sortert høyest til lavest)</h3>
+        <h3>${escapeHtml(chartTitle)}</h3>
+        <div id="fravaerAarsakTabsSlot"></div>
         ${chartHtml}
       </div>
       <div class="table-wrap">
@@ -1232,6 +1280,10 @@ function renderFravaer() {
         </table>
       </div>
     `;
+
+    // Sett inn årsaks-fanene med klikk-lytterne
+    const slot = container.querySelector("#fravaerAarsakTabsSlot");
+    if (slot) slot.replaceWith(aarsakTabsEl);
     return;
   }
 
