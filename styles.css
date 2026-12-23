@@ -99,7 +99,7 @@ td input:focus, td select:focus { outline: none; border-color: var(--accent-blue
 td.num { text-align: right; padding-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.center { text-align: center; }
 
-#tab-kalender .table-wrap { max-height: calc(100vh - 195px); overflow-y: auto; overflow-x: auto; }
+#tab-kalender .table-wrap { max-height: calc(100vh - 280px); overflow-y: auto; overflow-x: auto; }
 #tab-kalender table { table-layout: fixed; width: 100%; }
 #tab-kalender th, #tab-kalender td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; padding-right: 4px; }
 #tab-kalender thead th { position: sticky; top: 0; z-index: 5; background-color: var(--dark-blue); color: var(--white); text-align: center !important; }
@@ -332,6 +332,138 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   padding: 0 4px;
   margin: 0 0 2px 4px;
   line-height: 1.4;
+}
+
+/* ===== KOLONNEVISNING MODAL ===== */
+.col-vis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.col-vis-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #344054;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.col-vis-item:hover { background: #f2f4f7; }
+
+/* Skjul kolonner basert på klasse på #kalenderTable (eller table i #tab-kalender) */
+#tab-kalender table.hide-col-2 th:nth-child(2), #tab-kalender table.hide-col-2 td:nth-child(2),
+#tab-kalender table.hide-col-3 th:nth-child(3), #tab-kalender table.hide-col-3 td:nth-child(3),
+#tab-kalender table.hide-col-4 th:nth-child(4), #tab-kalender table.hide-col-4 td:nth-child(4),
+#tab-kalender table.hide-col-5 th:nth-child(5), #tab-kalender table.hide-col-5 td:nth-child(5),
+#tab-kalender table.hide-col-6 th:nth-child(6), #tab-kalender table.hide-col-6 td:nth-child(6),
+#tab-kalender table.hide-col-7 th:nth-child(7), #tab-kalender table.hide-col-7 td:nth-child(7),
+#tab-kalender table.hide-col-8 th:nth-child(8), #tab-kalender table.hide-col-8 td:nth-child(8),
+#tab-kalender table.hide-col-9 th:nth-child(9), #tab-kalender table.hide-col-9 td:nth-child(9),
+#tab-kalender table.hide-col-10 th:nth-child(10), #tab-kalender table.hide-col-10 td:nth-child(10),
+#tab-kalender table.hide-col-11 th:nth-child(11), #tab-kalender table.hide-col-11 td:nth-child(11),
+#tab-kalender table.hide-col-12 th:nth-child(12), #tab-kalender table.hide-col-12 td:nth-child(12),
+#tab-kalender table.hide-col-13 th:nth-child(13), #tab-kalender table.hide-col-13 td:nth-child(13),
+#tab-kalender table.hide-col-14 th:nth-child(14), #tab-kalender table.hide-col-14 td:nth-child(14),
+#tab-kalender table.hide-col-15 th:nth-child(15), #tab-kalender table.hide-col-15 td:nth-child(15),
+#tab-kalender table.hide-col-16 th:nth-child(16), #tab-kalender table.hide-col-16 td:nth-child(16),
+#tab-kalender table.hide-col-17 th:nth-child(17), #tab-kalender table.hide-col-17 td:nth-child(17),
+#tab-kalender table.hide-col-18 th:nth-child(18), #tab-kalender table.hide-col-18 td:nth-child(18) {
+  display: none !important;
+}
+
+/* ===== DAGEN I DAG-RUTE I OPPSUMMERINGSLINJEN ===== */
+.summary-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+
+.today-absence-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-left: auto;
+  padding-left: 16px;
+  border-left: 1px solid #d8e0ea;
+  font-size: 13px;
+}
+
+.today-label {
+  font-weight: 700;
+  color: var(--dark-blue);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.today-item {
+  white-space: nowrap;
+  padding: 2px 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 99px;
+}
+
+.today-absent {
+  color: #cf222e;
+  font-weight: 600;
+}
+
+.today-vikar {
+  color: #1a7f37;
+  font-weight: 600;
+}
+
+.today-novikar {
+  color: #9a3412;
+  font-style: italic;
+}
+
+.today-empty {
+  color: #57606a;
+  font-style: italic;
+}
+
+/* ===== KOMPRIMERT KALENDERVISNING (KUN STOR SKJERM) ===== */
+@media (min-width: 1100px) {
+  #tab-kalender.cal-compact-width .table-wrap {
+    max-width: 1480px;
+    margin: 0 auto;
+    max-height: calc(100vh - 280px);
+    overflow-y: auto;
+    overflow-x: auto;
+  }
+
+  #tab-kalender.cal-compact-width table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #tab-kalender.cal-compact-width th,
+  #tab-kalender.cal-compact-width td {
+    padding: 2px 5px !important;
+    white-space: nowrap;
+  }
+
+#tab-kalender.cal-compact-width td input,
+  #tab-kalender.cal-compact-width td select {
+    padding: 2px 4px !important;
+    font-size: 12px;
+    width: 100%;
+    max-width: none;
+  }
 }
 
 /* ===== MOBIL ===== */

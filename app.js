@@ -175,12 +175,13 @@ function renderAll() {
   document.getElementById("headerYear").textContent = currentYear;
   document.getElementById("sumYear").textContent = currentYear;
   renderKalender();
+  renderTodayAbsence(); // <-- Ny linje
   renderWeekView();
   renderOversikt();
   renderFravaer();
   renderAnsatte();
   renderVikarer();
-  renderAnsattTimeliste(); // <-- Ny linje
+  renderAnsattTimeliste();
   updateWeekNeedBadge();
 }
 
@@ -2114,6 +2115,155 @@ function printTrinnPlan() {
   window.print();
 }
 
+const CALENDAR_COLUMNS = [
+  { idx: 2, label: "Uke" },
+  { idx: 3, label: "Dato" },
+  { idx: 4, label: "Dag" },
+  { idx: 5, label: "Fraværende" },
+  { idx: 6, label: "Stilling" },
+  { idx: 7, label: "Fra kl" },
+  { idx: 8, label: "Til kl" },
+  { idx: 9, label: "Trinn" },
+  { idx: 10, label: "Årsak" },
+  { idx: 11, label: "Status vikar" },
+  { idx: 12, label: "Vikar" },
+  { idx: 13, label: "Lønnskode" },
+  { idx: 14, label: "Timer (F–G)" },
+  { idx: 15, label: "Total (60-min)" },
+  { idx: 16, label: "Andre timer" },
+  { idx: 17, label: "Lagt inn i Timeplan" },
+  { idx: 18, label: "Notat" }
+];
+
+const COL_VIS_KEY = "fravaer_hidden_cols_v1";
+
+function loadHiddenCols() {
+  try {
+    const raw = localStorage.getItem(COL_VIS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHiddenCols(hidden) {
+  localStorage.setItem(COL_VIS_KEY, JSON.stringify(hidden));
+}
+
+function applyHiddenCols(hidden) {
+  const table = document.querySelector("#tab-kalender table");
+  if (!table) return;
+  CALENDAR_COLUMNS.forEach(c => {
+    table.classList.toggle(`hide-col-${c.idx}`, hidden.includes(c.idx));
+  });
+}
+function initColumnVisibilityModal() {
+  const modal = document.getElementById("columnVisibilityModal");
+  const container = document.getElementById("columnCheckboxes");
+  const btnOpen = document.getElementById("btnColumnVisibility");
+  if (!modal || !container || !btnOpen) return;
+
+  const renderCheckboxes = () => {
+    const hidden = loadHiddenCols();
+    container.innerHTML = CALENDAR_COLUMNS.map(c => `
+      <label class="col-vis-item">
+        <input type="checkbox" data-col-idx="${c.idx}" ${hidden.includes(c.idx) ? "" : "checked"} />
+        <span>${escapeHtml(c.label)}</span>
+      </label>
+    `).join("");
+
+    container.querySelectorAll("input[type='checkbox']").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const idx = Number(cb.dataset.colIdx);
+        let list = loadHiddenCols();
+        if (cb.checked) list = list.filter(x => x !== idx);
+        else if (!list.includes(idx)) list.push(idx);
+        saveHiddenCols(list);
+        applyHiddenCols(list);
+      });
+    });
+  };
+
+  btnOpen.addEventListener("click", () => {
+    renderCheckboxes();
+    modal.classList.remove("hidden");
+  });
+
+  const closeModal = () => modal.classList.add("hidden");
+  document.getElementById("btnCloseColModal")?.addEventListener("click", closeModal);
+  document.getElementById("btnColDone")?.addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  // Vis alle
+  document.getElementById("btnColShowAll")?.addEventListener("click", () => {
+    saveHiddenCols([]);
+    applyHiddenCols([]);
+    renderCheckboxes();
+  });
+
+// Kompakt forhåndsvalg (skjuler Stilling, Trinn, Lønnskode, Lagt inn i Timeplan, Notat)
+  document.getElementById("btnColCompact")?.addEventListener("click", () => {
+    const compactHidden = [6, 9, 13, 17, 18];
+    saveHiddenCols(compactHidden);
+    applyHiddenCols(compactHidden);
+    renderCheckboxes();
+  });
+
+  // Bruk lagrede valg ved oppstart
+  applyHiddenCols(loadHiddenCols());
+
+// Komprimert visning på stor skjerm
+  const COMPACT_WIDTH_KEY = "fravaer_cal_compact_width_v1";
+  const tabKalender = document.getElementById("tab-kalender");
+  const chkCompact = document.getElementById("chkCalCompactWidth");
+
+  const applyCompactWidth = (enabled) => {
+    tabKalender?.classList.toggle("cal-compact-width", !!enabled);
+    if (chkCompact) chkCompact.checked = !!enabled;
+  };
+
+  if (chkCompact) {
+    chkCompact.addEventListener("change", () => {
+      localStorage.setItem(COMPACT_WIDTH_KEY, chkCompact.checked ? "1" : "0");
+      applyCompactWidth(chkCompact.checked);
+    });
+  }
+
+  applyCompactWidth(localStorage.getItem(COMPACT_WIDTH_KEY) === "1");
+}
+
+function renderTodayAbsence() {
+  const box = document.getElementById("todayAbsenceBox");
+  if (!box) return;
+
+  const todayISO = toISO(new Date());
+  const todays = entries.filter(e => e.dato === todayISO && (e.ansatt || "").trim());
+
+  const shortName = (fullName) => {
+    const parts = (fullName || "").trim().split(/\s+/);
+    return parts[0] || "";
+  };
+
+  if (todays.length === 0) {
+    box.innerHTML = `<span class="today-label">I dag:</span><span class="today-empty">Ingen registrert fravær</span>`;
+    return;
+  }
+
+  const itemsHtml = todays.map(e => {
+    const frav = escapeHtml(shortName(e.ansatt));
+    const vikar = (e.vikar || "").trim();
+    const vikarHtml = vikar
+      ? `<span class="today-vikar">${escapeHtml(shortName(vikar))}</span>`
+      : `<span class="today-novikar">ingen vikar</span>`;
+
+    return `<span class="today-item" title="${escapeHtml(e.ansatt)} – ${vikar ? `Vikar: ${vikar}` : "Ingen vikar"}"><span class="today-absent">${frav}</span> – ${vikarHtml}</span>`;
+  }).join("");
+
+  box.innerHTML = `<span class="today-label">I dag:</span>${itemsHtml}`;
+}
+
 // --- Fanebytte & knapper ---
 document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -2190,3 +2340,4 @@ initEntryEditModal(getState, {
 });
 initVikarTimeModal();
 initStorage(loadData);
+initColumnVisibilityModal();

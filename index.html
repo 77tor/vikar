@@ -94,10 +94,13 @@
 
 <!-- FANE: KALENDER -->
     <section id="tab-kalender" class="tab-content active">
-      <div class="summary-bar">
-        <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
-        <div>Trenger vikar: <strong id="sumNeed" class="text-red">0</strong></div>
-        <div>Total timer (60-min): <strong id="sumHours">0,00</strong> t</div>
+<div class="summary-bar">
+        <div class="summary-stats">
+          <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
+          <div>Trenger vikar: <strong id="sumNeed" class="text-red">0</strong></div>
+          <div>Total timer (60-min): <strong id="sumHours">0,00</strong> t</div>
+        </div>
+        <div id="todayAbsenceBox" class="today-absence-box"></div>
       </div>
 
       <div class="legend-bar">
@@ -122,6 +125,7 @@
         </select>
         <input type="text" id="calFilterSearch" class="filter-control" placeholder="Søk på navn, vikar eller notat..." />
         <button id="btnClearCalFilter" class="btn" title="Nullstill filter">Nullstill</button>
+        <button type="button" id="btnColumnVisibility" class="btn btn-secondary">⚙ Kolonner</button>
       </div>
 
       <div class="table-wrap">
@@ -493,6 +497,35 @@
         <button type="button" id="btnCancelBulkAbsence" class="btn">Avbryt</button>
         <button type="button" id="btnSaveBulkAbsence" class="btn btn-primary">Lagre alle dager</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Velg synlige kolonner i kalender -->
+<div id="columnVisibilityModal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:460px;">
+    <div class="modal-header">
+      <h3>Velg synlige kolonner</h3>
+      <button type="button" id="btnCloseColModal" class="btn-icon" aria-label="Lukk">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; color:#475467; margin-top:0;">
+        Kryss av for kolonnene du vil vise i kalenderen. Valget lagres automatisk i nettleseren din.
+      </p>
+      <div id="columnCheckboxes" class="col-vis-grid"></div>
+<div style="margin-top:14px; padding-top:12px; border-top:1px solid #eaecf0;">
+        <label class="col-vis-item" style="font-weight:600;">
+          <input type="checkbox" id="chkCalCompactWidth" />
+          <span>Komprimert visning (mindre tomrom på stor skjerm)</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:space-between; gap:8px;">
+      <div style="display:flex; gap:6px;">
+        <button type="button" id="btnColShowAll" class="btn btn-secondary">Vis alle</button>
+        <button type="button" id="btnColCompact" class="btn btn-secondary">Kompakt visning</button>
+      </div>
+      <button type="button" id="btnColDone" class="btn btn-primary">Ferdig</button>
     </div>
   </div>
 </div>
