@@ -1302,7 +1302,7 @@ function renderFravaer() {
     const allAarsakBtn = document.createElement("button");
     allAarsakBtn.className = "sub-tab" + (selectedFravaerAarsak === "__ALL__" ? " active" : "");
     allAarsakBtn.innerHTML = `Alle årsaker${totalAllCount > 0 ? `<span class="sub-tab-badge" style="background:#1f4e78;">${totalAllCount}</span>` : ""}`;
-allAarsakBtn.addEventListener("click", () => {
+    allAarsakBtn.addEventListener("click", () => {
       selectedAnsattTab = "__SUMMARY__";
       selectedFravaerAarsak = "__ALL__";
       renderFravaer();
@@ -1314,8 +1314,8 @@ allAarsakBtn.addEventListener("click", () => {
       const btn = document.createElement("button");
       btn.className = "sub-tab" + (selectedFravaerAarsak === aarsak ? " active" : "");
       const label = aarsak || "Uten årsak";
-btn.innerHTML = `${escapeHtml(label)}${count > 0 ? `<span class="sub-tab-badge" style="background:#eef2f6;color:#344054;">${count}</span>` : ""}`;
-btn.addEventListener("click", () => {
+      btn.innerHTML = `${escapeHtml(label)}${count > 0 ? `<span class="sub-tab-badge" style="background:#eef2f6;color:#344054;">${count}</span>` : ""}`;
+      btn.addEventListener("click", () => {
         selectedAnsattTab = "__SUMMARY__";
         selectedFravaerAarsak = aarsak;
         renderFravaer();
@@ -1339,7 +1339,7 @@ btn.addEventListener("click", () => {
       .filter(s => s.antall > 0 || s.timer > 0)
       .sort((a, b) => b.timer - a.timer || b.antall - a.antall);
 
-const aarsakLabel = selectedFravaerAarsak || "Uten årsak";
+    const aarsakLabel = selectedFravaerAarsak || "Uten årsak";
 
     const chartTitle = selectedFravaerAarsak === "__ALL__"
       ? `Fravær i ${currentYear} – timer per ansatt (sortert høyest til lavest)`
@@ -1414,12 +1414,28 @@ const aarsakLabel = selectedFravaerAarsak || "Uten årsak";
     return;
   }
 
+  // Tell antall og timer per fraværsårsak for denne ansatte
+  const aarsakStats = {};
+  list.forEach(e => {
+    const key = (e.aarsak || "").trim() || "Uten årsak";
+    const { net } = calcHours(e);
+    if (!aarsakStats[key]) aarsakStats[key] = { count: 0, hours: 0 };
+    aarsakStats[key].count += 1;
+    aarsakStats[key].hours += net || 0;
+  });
+
+  const aarsakBadgesHTML = Object.entries(aarsakStats)
+    .sort((a, b) => b[1].count - a[1].count || b[1].hours - a[1].hours)
+    .map(([label, st]) => `<span class="aarsak-pill"><strong>${escapeHtml(label)}:</strong> ${st.count} <span class="aarsak-pill-hrs">(${fmtNum(st.hours)} t)</span></span>`)
+    .join("");
+
   container.innerHTML = `
     <div class="vikar-card">
       <div class="vikar-card-header">
         <h3>${escapeHtml(person.navn)} <span style="font-weight:400;font-size:13px;color:#57606a;">(${escapeHtml([person.stilling, person.trinn].filter(Boolean).join(" / "))})</span></h3>
         <span class="vikar-card-meta">${list.length} fravær · Total: ${fmtNum(totalHours)} t</span>
       </div>
+      ${aarsakBadgesHTML ? `<div class="aarsak-summary-bar">${aarsakBadgesHTML}</div>` : ""}
       <div class="table-wrap" style="border:none;border-radius:0;">
         <table>
           <thead>
