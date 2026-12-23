@@ -62,7 +62,6 @@
 
           <hr class="menu-divider" />
 
-
           <button id="btnExportExcel" class="menu-item">Last ned Excel</button>
           <button id="btnExportJson" class="menu-item">Last ned JSON</button>
           <button id="btnImportJson" class="menu-item">Last opp JSON</button>
@@ -79,12 +78,11 @@
     </div>
   </header>
 
-<!-- HOVEDFANER -->
+  <!-- HOVEDFANER -->
   <nav class="tabs">
     <button class="tab active" data-tab="kalender">Kalender</button>
     <button class="tab" data-tab="ukevisning">Uke-visning <span id="weekNeedBadge" class="sub-tab-badge hidden">0</span></button>
-    <button class="tab" data-tab="oversikt">Timeliste vikarer <span id="vikarPendingBadge" class="sub-tab-badge hidden">0</span></button>
-    <button class="tab" data-tab="ansatttimeliste">Timeliste ansatte <span id="ansattPendingBadge" class="sub-tab-badge hidden">0</span></button>
+    <button class="tab" data-tab="timelister">Timelister <span id="timelisterBadge" class="sub-tab-badge hidden">0</span></button>
     <button class="tab" data-tab="oppsummering">Fravær</button>
     <button class="tab" data-tab="ansatte">Ansatte</button>
     <button class="tab" data-tab="vikarer">Vikarer</button>
@@ -92,16 +90,16 @@
 
   <main>
 
-<!-- FANE: KALENDER -->
+    <!-- FANE: KALENDER -->
     <section id="tab-kalender" class="tab-content active">
-<div class="summary-bar">
+      <div class="summary-bar">
         <div class="summary-stats">
           <div>Totalt fravær i <span id="sumYear">2027</span>: <strong id="sumCount">0</strong></div>
           <div>Trenger vikar: <strong id="sumNeed" class="text-red">0</strong></div>
           <div>Total timer (60-min): <strong id="sumHours">0,00</strong> t</div>
         </div>
         <div id="todayAbsenceBox" class="today-absence-box"></div>
-      </div>
+      </div>	
 
       <div class="legend-bar">
         <span class="legend-item"><i class="dot dot-need"></i> Trenger vikar</span>
@@ -109,7 +107,8 @@
         <span class="legend-item"><i class="dot dot-done"></i> Dekket / Trenger ikke vikar</span>
       </div>
 
-<div class="filter-bar">
+      <div class="filter-bar">
+        <button type="button" id="btnJumpToday" class="btn" title="Hopp til dagens dato i kalenderen">I dag</button>        
         <button type="button" id="btnOpenBulkAbsence" class="btn btn-primary" style="margin-right: 6px;">
           ＋ Langtidsfravær
         </button>
@@ -147,7 +146,7 @@
               <th>Lønnskode</th>
               <th>Timer (F–G)</th>
               <th>Total (60-min)</th>
-	      <th>Andre timer</th>
+              <th>Andre timer</th>
               <th>Lagt inn i Timeplan</th>
               <th>Notat</th>
             </tr>
@@ -173,14 +172,36 @@
       <div id="weekViewList" class="week-view-list"></div>
     </section>
 
-    <!-- FANE: TIMELISTE -->
-    <section id="tab-oversikt" class="tab-content">
-      <div class="panel-header">
-        <h2>Timeliste per vikar (for overføring til Visma Timeplan)</h2>
-        <button id="btnPrintVikarer" class="btn">🖨 Skriv ut / PDF</button>
+<!-- FANE: TIMELISTER (SAMMENSLÅTT VIKARER + ANSATTE) -->
+    <section id="tab-timelister" class="tab-content">
+      <div class="sub-tabs" style="margin-bottom: 14px;" id="timelisterSubTabs">
+        <button type="button" class="sub-tab active" data-timeliste-sub="vikarer">
+          Timeliste vikarer <span id="subVikarBadge" class="sub-tab-badge hidden">0</span>
+        </button>
+        <button type="button" class="sub-tab" data-timeliste-sub="ansatte">
+          Timeliste ansatte <span id="subAnsattBadge" class="sub-tab-badge hidden">0</span>
+        </button>
       </div>
-      <div id="vikarTabs" class="sub-tabs"></div>
-      <div id="oversiktVikarerContainer"></div>
+
+      <!-- Underfane 1: Timeliste vikarer -->
+      <div id="timelisteSubVikarer">
+        <div class="panel-header">
+          <h2>Timeliste per vikar (for overføring til Visma Timeplan)</h2>
+          <button id="btnPrintVikarer" class="btn">🖨 Skriv ut / PDF</button>
+        </div>
+        <div id="vikarTabs" class="sub-tabs"></div>
+        <div id="oversiktVikarerContainer"></div>
+      </div>
+
+      <!-- Underfane 2: Timeliste ansatte -->
+      <div id="timelisteSubAnsatte" class="hidden">
+        <div class="panel-header">
+          <h2>Timeliste ansatte (andre timer)</h2>
+        </div>
+        <div class="summary-bar" id="ansattTimelisteSummary"></div>
+        <div class="sub-tabs" id="ansattTimelisteTabs"></div>
+        <div id="ansattTimelisteBody"></div>
+      </div>
     </section>
 
     <!-- FANE: FRAVÆR -->
@@ -192,7 +213,7 @@
       <div id="fravaerContainer"></div>
     </section>
 
-<!-- FANE: ANSATTE -->
+    <!-- FANE: ANSATTE -->
     <section id="tab-ansatte" class="tab-content">
       <div class="sub-tabs" style="margin-bottom: 14px;">
         <button type="button" class="sub-tab active" data-ansatt-sub="info">Ansatt info</button>
@@ -234,7 +255,7 @@
         <div id="ansattTimeplanContainer"></div>
       </div>
 
-<!-- Underfane 3: Ukeplan trinn -->
+      <!-- Underfane 3: Ukeplan trinn -->
       <div id="ansattSubTrinnplan" class="hidden">
         <div class="panel-header" style="flex-wrap:wrap; gap:8px;">
           <h2>Ukeplan trinn</h2>
@@ -258,16 +279,6 @@
       </div>
     </section>
 
-<!-- FANE: TIMELISTE ANSATTE -->
-<section id="tab-ansatttimeliste" class="tab-content">
-  <div class="panel-header">
-    <h2>Timeliste ansatte (andre timer)</h2>
-  </div>
-  <div class="summary-bar" id="ansattTimelisteSummary"></div>
-  <div class="sub-tabs" id="ansattTimelisteTabs"></div>
-  <div id="ansattTimelisteBody"></div>
-</section>
-
     <!-- FANE: VIKARER -->
     <section id="tab-vikarer" class="tab-content">
       <div class="panel-header">
@@ -288,8 +299,6 @@
       </div>
     </section>
   </main>
-
-
 
   <!-- UTSKRIFTS-MODAL -->
   <div id="printModal" class="modal-backdrop hidden">
@@ -337,7 +346,7 @@
       </div>
 
       <div class="modal-body">
-<p id="emError" class="modal-error hidden"></p>
+        <p id="emError" class="modal-error hidden"></p>
         <div class="wv-grid">
           <div class="wv-field wv-span-2">
             <label for="emAnsatt">Fraværende</label>
@@ -383,7 +392,7 @@
           </div>
         </div>
       </div>
-<div class="modal-footer modal-footer-split">
+      <div class="modal-footer modal-footer-split">
         <div style="display:flex; gap:8px;">
           <button id="btnDeleteEntryModal" class="btn btn-danger-outline">Slett</button>
           <button id="btnCopyNextDayModal" class="btn">+1 dag</button>
@@ -396,7 +405,7 @@
     </div>
   </div>
 
-<!-- MODAL FOR VALG AV VIKARTIMER -->
+  <!-- MODAL FOR VALG AV VIKARTIMER -->
   <div id="vikarTimeModal" class="modal-backdrop hidden">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
@@ -444,91 +453,91 @@
     </div>
   </div>
 
-<!-- Modal: Før langtidsfravær med uke-faner -->
-<div id="bulkAbsenceModal" class="modal hidden">
-  <div class="modal-content modal-lg" style="max-width: 860px; width: 95%;">
-    <div class="modal-header">
-      <h2>Registrer langtidsfravær</h2>
-      <button type="button" id="btnCloseBulkAbsence" class="btn-icon" aria-label="Lukk">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;">
-        <label>
-          Fraværende
-          <select id="baAnsatt"></select>
-        </label>
-        <label>
-          Fra dato
-          <input type="date" id="baFromDate" />
-        </label>
-        <label>
-          Til dato
-          <input type="date" id="baToDate" />
-        </label>
-        <label>
-          Årsak
-          <select id="baAarsak"></select>
-        </label>
-        <label>
-          Trinn
-          <select id="baTrinn"></select>
-        </label>
-        <label>
-          Notat (valgfritt)
-          <input type="text" id="baNotat" placeholder="F.eks. Sykemelding 100 %" />
-        </label>
+  <!-- Modal: Før langtidsfravær med uke-faner -->
+  <div id="bulkAbsenceModal" class="modal hidden">
+    <div class="modal-content modal-lg" style="max-width: 860px; width: 95%;">
+      <div class="modal-header">
+        <h2>Registrer langtidsfravær</h2>
+        <button type="button" id="btnCloseBulkAbsence" class="btn-icon" aria-label="Lukk">✕</button>
       </div>
 
-      <div id="baError" class="form-error hidden" style="color: #b42318; margin-bottom: 8px; font-weight: 500;"></div>
+      <div class="modal-body">
+        <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px;">
+          <label>
+            Fraværende
+            <select id="baAnsatt"></select>
+          </label>
+          <label>
+            Fra dato
+            <input type="date" id="baFromDate" />
+          </label>
+          <label>
+            Til dato
+            <input type="date" id="baToDate" />
+          </label>
+          <label>
+            Årsak
+            <select id="baAarsak"></select>
+          </label>
+          <label>
+            Trinn
+            <select id="baTrinn"></select>
+          </label>
+          <label>
+            Notat (valgfritt)
+            <input type="text" id="baNotat" placeholder="F.eks. Sykemelding 100 %" />
+          </label>
+        </div>
 
-      <!-- Faner for hver uke i perioden -->
-      <div id="baWeekTabs" class="ba-week-tabs"></div>
+        <div id="baError" class="form-error hidden" style="color: #b42318; margin-bottom: 8px; font-weight: 500;"></div>
 
-      <!-- Dager i valgt uke -->
-      <div id="baWeekBody" class="ba-week-body">
-        <p style="color: #667085; font-size: 0.9rem;">Velg ansatt samt fra- og til-dato for å se ukene.</p>
+        <!-- Faner for hver uke i perioden -->
+        <div id="baWeekTabs" class="ba-week-tabs"></div>
+
+        <!-- Dager i valgt uke -->
+        <div id="baWeekBody" class="ba-week-body">
+          <p style="color: #667085; font-size: 0.9rem;">Velg ansatt samt fra- og til-dato for å se ukene.</p>
+        </div>
       </div>
-    </div>
 
-    <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px;">
-      <span id="baSummary" style="font-size: 0.9rem; color: #344054;"></span>
-      <div>
-        <button type="button" id="btnCancelBulkAbsence" class="btn">Avbryt</button>
-        <button type="button" id="btnSaveBulkAbsence" class="btn btn-primary">Lagre alle dager</button>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px;">
+        <span id="baSummary" style="font-size: 0.9rem; color: #344054;"></span>
+        <div>
+          <button type="button" id="btnCancelBulkAbsence" class="btn">Avbryt</button>
+          <button type="button" id="btnSaveBulkAbsence" class="btn btn-primary">Lagre alle dager</button>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-<!-- Modal: Velg synlige kolonner i kalender -->
-<div id="columnVisibilityModal" class="modal-backdrop hidden">
-  <div class="modal-card" style="max-width:460px;">
-    <div class="modal-header">
-      <h3>Velg synlige kolonner</h3>
-      <button type="button" id="btnCloseColModal" class="btn-icon" aria-label="Lukk">✕</button>
-    </div>
-    <div class="modal-body">
-      <p style="font-size:13px; color:#475467; margin-top:0;">
-        Kryss av for kolonnene du vil vise i kalenderen. Valget lagres automatisk i nettleseren din.
-      </p>
-      <div id="columnCheckboxes" class="col-vis-grid"></div>
-<div style="margin-top:14px; padding-top:12px; border-top:1px solid #eaecf0;">
-        <label class="col-vis-item" style="font-weight:600;">
-          <input type="checkbox" id="chkCalCompactWidth" />
-          <span>Komprimert visning (mindre tomrom på stor skjerm)</span>
-        </label>
+  <!-- Modal: Velg synlige kolonner i kalender -->
+  <div id="columnVisibilityModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h3>Velg synlige kolonner</h3>
+        <button type="button" id="btnCloseColModal" class="btn-icon" aria-label="Lukk">✕</button>
       </div>
-    </div>
-    <div class="modal-footer" style="display:flex; justify-content:space-between; gap:8px;">
-      <div style="display:flex; gap:6px;">
-        <button type="button" id="btnColShowAll" class="btn btn-secondary">Vis alle</button>
-        <button type="button" id="btnColCompact" class="btn btn-secondary">Kompakt visning</button>
+      <div class="modal-body">
+        <p style="font-size:13px; color:#475467; margin-top:0;">
+          Kryss av for kolonnene du vil vise i kalenderen. Valget lagres automatisk i nettleseren din.
+        </p>
+        <div id="columnCheckboxes" class="col-vis-grid"></div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid #eaecf0;">
+          <label class="col-vis-item" style="font-weight:600;">
+            <input type="checkbox" id="chkCalCompactWidth" />
+            <span>Komprimert visning (mindre tomrom på stor skjerm)</span>
+          </label>
+        </div>
       </div>
-      <button type="button" id="btnColDone" class="btn btn-primary">Ferdig</button>
+      <div class="modal-footer" style="display:flex; justify-content:space-between; gap:8px;">
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="btnColShowAll" class="btn btn-secondary">Vis alle</button>
+          <button type="button" id="btnColCompact" class="btn btn-secondary">Kompakt visning</button>
+        </div>
+        <button type="button" id="btnColDone" class="btn btn-primary">Ferdig</button>
+      </div>
     </div>
   </div>
-</div>
 
   <div id="toast" class="toast hidden"></div>
   <script type="module" src="app.js"></script>

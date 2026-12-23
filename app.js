@@ -170,6 +170,46 @@ function updateWeekNeedBadge() {
   badge.classList.toggle("hidden", needThisWeek === 0);
 }
 
+function updateTimelisterBadges() {
+  // Tell uferdige oppføringer for vikarer
+  const vikarPending = entries.filter(e =>
+    e.vikar &&
+    e.status === "Funnet vikar" &&
+    e.timeplan !== "Ja" &&
+    e.timeplan !== "Ikke aktuelt"
+  ).length;
+
+  // Tell uferdige oppføringer for ansatte (andre timer / overtid / ekstra)
+  const ansattPending = entries.filter(e => {
+    const aktivKode = e.lonnskode || e.stilling || "";
+    const harAndreTimer =
+      isAndreTimerStilling(aktivKode) ||
+      isOvertidStilling(aktivKode) ||
+      (e.andreTimer !== undefined && e.andreTimer !== "" && Number(e.andreTimer) > 0) ||
+      e.ansatt === "EKSTRA TIMER";
+
+    return (
+      harAndreTimer &&
+      e.ansatt &&
+      e.timeplan !== "Ja" &&
+      e.timeplan !== "Ikke aktuelt"
+    );
+  }).length;
+
+  const totalPending = vikarPending + ansattPending;
+
+  const setBadge = (id, count) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = count;
+    el.classList.toggle("hidden", count === 0);
+  };
+
+  setBadge("subVikarBadge", vikarPending);
+  setBadge("subAnsattBadge", ansattPending);
+  setBadge("timelisterBadge", totalPending);
+}
+
 // --- Rendering ---
 function renderAll() {
   document.getElementById("headerYear").textContent = currentYear;
@@ -183,6 +223,7 @@ function renderAll() {
   renderVikarer();
   renderAnsattTimeliste();
   updateWeekNeedBadge();
+  updateTimelisterBadges();
 }
 
 function syncTimeplanStatus(entry) {
@@ -269,13 +310,18 @@ function renderKalender() {
       ? !weekOpenOverride.get(weekKey)
       : canAutoCollapse;
 
+// Tell hvor mange kolonner som er synlige (trekk fra 1 for kolonnen med ukenummer)
+    const visibleColCount = document.querySelectorAll("#kalenderTable thead th").length;
+    const hiddenColCount = (typeof loadHiddenCols === "function" ? loadHiddenCols() : []).length;
+    const dynamicColspan = Math.max(1, visibleColCount - hiddenColCount - 1);
+
     if (isCollapsed) {
       const cTr = document.createElement("tr");
       cTr.className = "week-collapsed-bar";
       cTr.title = "Klikk for å utvide uken";
       cTr.innerHTML = `
         <td class="center">${week.uke}</td>
-        <td colspan="17">
+        <td colspan="${dynamicColspan}">
           <span class="week-toggle-icon">▸</span>
           Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)})
           · ${weekEntriesCount} oppdrag · ${fmtNum(weekHours)} t
@@ -296,7 +342,7 @@ function renderKalender() {
       hTr.title = "Klikk for å minimere uken igjen";
       hTr.innerHTML = `
         <td class="center">${week.uke}</td>
-        <td colspan="17">
+        <td colspan="${dynamicColspan}">
           <span class="week-toggle-icon">▾</span>
           Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)}) – klikk her for å minimere uken
         </td>
@@ -329,13 +375,16 @@ function renderKalender() {
       if (hasFilter && filteredEntries.length === 0) return;
       const list = filteredEntries.length > 0 ? filteredEntries : [{ id: null, dato: cal.dato, isEmpty: true }];
 
-      list.forEach((entry, eIdx) => {
+list.forEach((entry, eIdx) => {
         const { raw, net } = calcHours(entry);
         const tr = document.createElement("tr");
         tr.dataset.dato = cal.dato;
         tr.dataset.eidx = eIdx;
 
         tr.classList.add(eIdx === 0 ? "day-start" : "same-day-sub");
+
+        const isToday = cal.dato === todayStr; // <-- Ny linje
+        if (isToday) tr.classList.add("is-today"); // <-- Ny linje
 
         const isMonday = (cal.dag || "").toLowerCase().startsWith("man");
         const defaultFra = "08:30";
@@ -2264,6 +2313,40 @@ function renderTodayAbsence() {
   box.innerHTML = `<span class="today-label">I dag:</span>${itemsHtml}`;
 }
 
+async function jumpToToday() {
+  const todayStr = toISO(new Date());
+  const wrap = document.querySelector("#tab-kalender .table-wrap");
+  const tbody = document.getElementById("kalenderBody");
+  if (!wrap || !tbody) return;
+
+  // Sørg for at vi er på riktig år – og LAST dataene for det året fra Firestore
+  const todayYear = new Date().getFullYear();
+  if (Number(currentYear) !== todayYear) {
+    currentYear = todayYear;
+    const yearSelect = document.getElementById("yearSelect");
+    if (yearSelect) yearSelect.value = String(todayYear);
+    await loadData();
+  }
+
+  // Finn dagens rad – eller nærmeste fremtidige rad
+  let targetRow = tbody.querySelector(`tr[data-dato="${todayStr}"]`);
+  if (!targetRow) {
+    const allRows = Array.from(tbody.querySelectorAll("tr[data-dato]"));
+    targetRow = allRows.find(tr => tr.dataset.dato >= todayStr) || allRows[allRows.length - 1];
+  }
+  if (!targetRow) return;
+
+  // Rull tabellen slik at raden havner litt under den faste overskriften
+  const rowTop = targetRow.offsetTop;
+  wrap.scrollTo({ top: Math.max(0, rowTop - 60), behavior: "smooth" });
+
+  // Marker raden med et kort glimt
+  tbody.querySelectorAll("tr.today-flash").forEach(tr => tr.classList.remove("today-flash"));
+  void targetRow.offsetWidth;
+  targetRow.classList.add("today-flash");
+  setTimeout(() => targetRow.classList.remove("today-flash"), 1500);
+}
+
 // --- Fanebytte & knapper ---
 document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -2271,6 +2354,18 @@ document.querySelectorAll(".tab").forEach(btn => {
     document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+  });
+});
+
+// Underfaner inni "Timelister"
+document.querySelectorAll("#timelisterSubTabs [data-timeliste-sub]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.timelisteSub;
+    document.querySelectorAll("#timelisterSubTabs [data-timeliste-sub]").forEach(b => {
+      b.classList.toggle("active", b === btn);
+    });
+    document.getElementById("timelisteSubVikarer")?.classList.toggle("hidden", mode !== "vikarer");
+    document.getElementById("timelisteSubAnsatte")?.classList.toggle("hidden", mode !== "ansatte");
   });
 });
 
@@ -2338,6 +2433,8 @@ initEntryEditModal(getState, {
   },
   onCopyNext: (entry) => copyEntryToNextDay(entry)
 });
+document.getElementById("btnJumpToday")?.addEventListener("click", jumpToToday);
+
 initVikarTimeModal();
 initStorage(loadData);
 initColumnVisibilityModal();

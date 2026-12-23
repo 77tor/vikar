@@ -93,6 +93,7 @@ export async function loadDataFromStorage(year) {
     vikarer = JSON.parse(localStorage.getItem("fv_vikarer")) || [...DEFAULT_VIKARER];
     entries = JSON.parse(localStorage.getItem(`fv_entries_${year}`)) || [];
   }
+
   return { ansatte, vikarer, entries };
 }
 
@@ -107,12 +108,21 @@ export async function saveListsToStorage(ansatte, vikarer) {
 }
 
 export async function saveEntriesToStorage(year, entries) {
+  // Fjern eventuelle `undefined`-verdier som Firestore nekter å lagre
+const cleanEntries = JSON.parse(JSON.stringify(entries));
+
   if (USE_FIREBASE && db) {
-    await db.setDoc(db.doc(db.fs, "years", String(year)), { entries });
+    try {
+      await db.setDoc(db.doc(db.fs, "years", String(year)), { entries: cleanEntries });
+      showToast("Lagret ✓");
+    } catch (err) {
+      console.error("Kunne ikke lagre til Firestore:", err);
+      alert("Lagring til databasen feilet: " + err.message);
+    }
   } else {
-    localStorage.setItem(`fv_entries_${year}`, JSON.stringify(entries));
+    localStorage.setItem(`fv_entries_${year}`, JSON.stringify(cleanEntries));
+    showToast("Lagret ✓");
   }
-  showToast("Lagret ✓");
 }
 
 export function initExports(getState) {

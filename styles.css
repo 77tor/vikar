@@ -1,9 +1,10 @@
 /* ===== VARIABLER & GRUNNSTIL ===== */
-:root { --dark-blue: #1b365d; --accent-blue: #2d5a9e; --border: #d8e0ea; --bg: #f4f6f9; --white: #ffffff; --row-done: #e6f4ea; --row-need: #fdecea; --row-unsure: #ffedd5; --row-fri: #d9e1f2; --row-pl: #fce4d6; --row-ferie: #e6f4ea; --row-sommer: #fff2cc; }
+:root { --dark-blue: #1b365d; --accent-blue: #2d5a9e; --border: #d8e0ea; --bg: #f4f6f9; --white: #ffffff; --row-done: #e6f4ea; --row-need: #fbd5d5; --row-unsure: #fef0c7; --row-fri: #d9e1f2; --row-pl: #fce4d6; --row-ferie: #e6f4ea; --row-sommer: #fff2cc; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Calibri, sans-serif; background: var(--bg); color: #1f2328; font-size: 13px; }
 main { padding: 16px 20px; }
 .text-red { color: #cf222e; }
+.hidden { display: none !important; }
 
 /* ===== INNLOGGING ===== */
 .login-screen { position: fixed; inset: 0; background: var(--dark-blue); display: flex; align-items: center; justify-content: center; z-index: 9999; }
@@ -43,7 +44,7 @@ main { padding: 16px 20px; }
 
 /* ===== FANER & NAVIGASJON ===== */
 .tabs { display: flex; gap: 4px; padding: 6px 16px 0; background: var(--white); border-bottom: 1px solid var(--border); }
-.tab { padding: 8px 16px; border: 1px solid transparent; border-bottom: none; background: transparent; cursor: pointer; font-weight: 600; color: #57606a; border-radius: 6px 6px 0 0; }
+.tab { padding: 8px 16px; border: 1px solid transparent; border-bottom: none; background: transparent; cursor: pointer; font-weight: 600; color: #57606a; border-radius: 6px 6px 0 0; display: inline-flex; align-items: center; gap: 6px; }
 .tab.active { background: var(--bg); color: var(--dark-blue); border-color: var(--border); }
 .tab-content { display: none; }
 .tab-content.active { display: block; }
@@ -54,6 +55,10 @@ main { padding: 16px 20px; }
 .sub-tab-badge { background: #cf222e; color: var(--white); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; }
 .sub-tab-badge.hidden { display: none; }
 .sub-tab.active .sub-tab-badge { background: #ff8182; color: #1f2328; }
+.subtab-bar { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid #d0d5dd; padding-bottom: 8px; }
+.subtab-btn { padding: 6px 14px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #344054; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.subtab-btn:hover { background: #f2f4f7; }
+.subtab-btn.active { background: #e8f0fe; color: #1d4ed8; border-color: #bfdbfe; }
 
 /* ===== KNAPPER ===== */
 .btn { padding: 6px 12px; border-radius: 5px; border: 1px solid var(--border); background: var(--white); cursor: pointer; font-size: 13px; font-weight: 600; }
@@ -66,13 +71,27 @@ main { padding: 16px 20px; }
 .btn-icon:hover { background: rgba(0, 0, 0, 0.08); }
 .btn-sum { padding: 2px 6px; font-size: 11px; font-weight: 600; color: var(--dark-blue); background: #eaf1f8; border: 1px solid #b6c8dc; border-radius: 4px; cursor: pointer; }
 .btn-sum:hover { background: #d6e4f2; }
+.btn-mark-ja { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; margin-right: 4px; }
+.btn-mark-ja:hover { background: #ccead6; }
+.btn-sum-here { background: transparent; color: #57606a; border: 1px dashed #c7ccd1; border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; }
+.btn-sum-here:hover { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; border-style: solid; }
 .row-actions { white-space: nowrap; text-align: center; vertical-align: middle; }
 .row-actions .btn-icon { vertical-align: middle; }
 .btn-del { color: #6e7781; display: inline-flex; align-items: center; justify-content: center; padding: 2px; border-radius: 4px; }
 .btn-del:hover { color: #cf222e; background: rgba(207, 34, 46, 0.10); }
+#btnJumpToday { background: var(--accent-blue); color: var(--white); border-color: var(--accent-blue); }
+#btnJumpToday:hover { background: var(--dark-blue); border-color: var(--dark-blue); }
 
-/* ===== OPPSUMMERING, FILTER, LEGEND & TOAST ===== */
-.summary-bar { display: flex; gap: 24px; background: var(--white); padding: 10px 16px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+/* ===== OPPSUMMERING, I DAG, FILTER, LEGEND & TOAST ===== */
+.summary-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px; background: var(--white); padding: 10px 16px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+.summary-stats { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; }
+.today-absence-box { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; padding-left: 16px; border-left: 1px solid #d8e0ea; font-size: 13px; }
+.today-label { font-weight: 700; color: var(--dark-blue); margin-right: 4px; white-space: nowrap; }
+.today-item { white-space: nowrap; padding: 2px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 99px; }
+.today-absent { color: #cf222e; font-weight: 600; }
+.today-vikar { color: #1a7f37; font-weight: 600; }
+.today-novikar { color: #9a3412; font-style: italic; }
+.today-empty { color: #57606a; font-style: italic; }
 .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .panel-header h2 { margin: 0; font-size: 16px; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
@@ -81,11 +100,9 @@ main { padding: 16px 20px; }
 .legend-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #57606a; margin-bottom: 8px; padding: 0 2px; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); }
-.dot-need { background: #e05a65; border-color: #c93b47; }
-.dot-unsure { background: #e6b84c; border-color: #c99726; }
+.dot-need { background: #d92d20; border-color: #b42318; }
+.dot-unsure { background: #f79009; border-color: #dc6803; }
 .dot-done { background: #46a36c; border-color: #2d8250; }
-.is-today { border-left: 4px solid var(--accent-blue) !important; }
-.today-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; color: var(--white); background: var(--accent-blue); border-radius: 99px; vertical-align: middle; }
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--dark-blue); color: var(--white); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25); z-index: 2000; opacity: 1; transition: opacity 0.25s ease; }
 .toast.hidden { opacity: 0; pointer-events: none; }
 
@@ -113,29 +130,31 @@ td.center { text-align: center; }
 .f-vikartimer, #emVikarTimer, .wv-vikartimer { cursor: pointer; }
 
 /* Kolonnebredder i kalenderen */
-#tab-kalender th:nth-child(1)  { width: 36px; }   /* + / slett */
-#tab-kalender th:nth-child(2)  { width: 34px; }   /* Uke */
-#tab-kalender th:nth-child(3)  { width: 72px; }   /* Dato */
-#tab-kalender th:nth-child(4)  { width: 36px; }   /* Dag */
-#tab-kalender th:nth-child(5)  { width: 145px; }  /* Fraværende */
-#tab-kalender th:nth-child(6)  { width: 82px; }   /* Stilling */
-#tab-kalender th:nth-child(7)  { width: 52px; }   /* Fra kl */
-#tab-kalender th:nth-child(8)  { width: 52px; }   /* Til kl */
-#tab-kalender th:nth-child(9)  { width: 68px; }   /* Trinn */
-#tab-kalender th:nth-child(10) { width: 125px; }  /* Årsak */
-#tab-kalender th:nth-child(11) { width: 112px; }  /* Status vikar */
-#tab-kalender th:nth-child(12) { width: 135px; }  /* Vikar */
-#tab-kalender th:nth-child(13) { width: 145px; }  /* Lønnskode */
-#tab-kalender th:nth-child(14) { width: 62px; }   /* Timer (F-G) */
-#tab-kalender th:nth-child(15) { width: 76px; }   /* Total (60-min) */
-#tab-kalender th:nth-child(16) { width: 74px; }   /* Andre timer */
-#tab-kalender th:nth-child(17) { width: 105px; }  /* Lagt inn i Timeplan */
-#tab-kalender th:nth-child(18) { width: 140px; }  /* Notat */
+#tab-kalender th:nth-child(1) { width: 36px; }
+#tab-kalender th:nth-child(2) { width: 34px; }
+#tab-kalender th:nth-child(3) { width: 72px; }
+#tab-kalender th:nth-child(4) { width: 36px; }
+#tab-kalender th:nth-child(5) { width: 145px; }
+#tab-kalender th:nth-child(6) { width: 82px; }
+#tab-kalender th:nth-child(7) { width: 52px; }
+#tab-kalender th:nth-child(8) { width: 52px; }
+#tab-kalender th:nth-child(9) { width: 68px; }
+#tab-kalender th:nth-child(10) { width: 125px; }
+#tab-kalender th:nth-child(11) { width: 112px; }
+#tab-kalender th:nth-child(12) { width: 135px; }
+#tab-kalender th:nth-child(13) { width: 145px; }
+#tab-kalender th:nth-child(14) { width: 62px; }
+#tab-kalender th:nth-child(15) { width: 76px; }
+#tab-kalender th:nth-child(16) { width: 74px; }
+#tab-kalender th:nth-child(17) { width: 105px; }
+#tab-kalender th:nth-child(18) { width: 140px; }
 
-/* Radfarger & skillelinjer */
+/* Radfarger, dagens rad & skillelinjer */
 tr.row-done { background: var(--row-done); }
-tr.row-need { background: var(--row-need); }
+tr.row-need, tr.row-need td { background-color: var(--row-need) !important; }
+tr.row-need td:first-child { box-shadow: inset 4px 0 0 #d92d20; }
 tr.row-unsure, tr.row-unsure td { background-color: var(--row-unsure) !important; }
+tr.row-unsure td:first-child { box-shadow: inset 4px 0 0 #f79009; }
 tr.row-fri { background: var(--row-fri); }
 tr.row-pl { background: var(--row-pl); }
 tr.row-ferie { background: var(--row-ferie); }
@@ -144,22 +163,35 @@ tr.day-start td { border-top: 1px solid #b6c2cf; }
 tr.same-day-sub td { border-top: 1px dashed rgba(0, 0, 0, 0.12) !important; }
 tr.same-day-sub td.col-repeat { color: rgba(0, 0, 0, 0.30); }
 tr.week-start td { border-top: 2px solid #8c9eb5 !important; }
-tr.week-alt:not(.row-done):not(.row-need):not(.row-fri):not(.row-pl):not(.row-ferie):not(.row-sommer) { background-color: #f8fafc; }
+tr.week-alt:not(.row-done):not(.row-need):not(.row-unsure):not(.row-fri):not(.row-pl):not(.row-ferie):not(.row-sommer) { background-color: #f8fafc; }
 tr.week-alt td { background-color: transparent; }
 tr.week-collapsed-bar { background-color: #e6f4ea !important; color: #1a7f37; font-weight: 600; cursor: pointer; border-top: 2px solid #8c9eb5 !important; }
 tr.week-collapsed-bar:hover { background-color: #d4ecd9 !important; }
 tr.week-collapsed-bar td { padding: 6px 10px; }
 .week-toggle-icon { display: inline-block; width: 16px; font-weight: 700; }
-/* Hover-effekt på alle rader i kalenderen */
-#tab-kalender tbody tr:not(.week-collapsed-bar):hover td { background-color: #e2e8f0; } /* hvit/grå rad */
-tr.row-done:hover, tr.row-done:hover td { background-color: #ccead6 !important; } /* sterkere grønn */
-tr.row-need:hover, tr.row-need:hover td { background-color: #fad2cf !important; } /* sterkere rød */
-tr.row-unsure:hover, tr.row-unsure:hover td { background-color: #fed7aa !important; } /* sterkere oransje */
-tr.row-fri:hover, tr.row-fri:hover td { background-color: #c5d1e8 !important; } /* sterkere blågrå */
-tr.row-pl:hover, tr.row-pl:hover td { background-color: #f9d0b8 !important; } /* sterkere fersken */
-tr.row-ferie:hover, tr.row-ferie:hover td { background-color: #ccead6 !important; } /* sterkere grønn */
-tr.row-sommer:hover, tr.row-sommer:hover td { background-color: #ffe699 !important; } /* sterkere gul */
+.is-today { border-left: 4px solid var(--accent-blue) !important; }
+.today-pill, .today-badge { display: inline-block; margin-left: 5px; padding: 1px 6px; font-size: 10px; font-weight: 700; line-height: 1.4; color: var(--white); background: var(--accent-blue); border-radius: 99px; vertical-align: middle; }
+#tab-kalender tbody tr.is-today td, #tab-kalender tbody tr.is-today td input, #tab-kalender tbody tr.is-today td select { font-weight: 700 !important; }
+@keyframes todayFlash { 0% { box-shadow: inset 0 0 0 999px rgba(45, 90, 158, 0.25); } 100% { box-shadow: inset 0 0 0 999px rgba(45, 90, 158, 0); } }
+#tab-kalender tbody tr.today-flash td { animation: todayFlash 1.4s ease-out; }
 
+/* Hover-effekt på alle rader i kalenderen */
+#tab-kalender tbody tr:not(.week-collapsed-bar):hover td { background-color: #e2e8f0; }
+tr.row-done:hover, tr.row-done:hover td { background-color: #ccead6 !important; }
+tr.row-need:hover, tr.row-need:hover td { background-color: #f8b4b4 !important; }
+tr.row-unsure:hover, tr.row-unsure:hover td { background-color: #fde293 !important; }
+tr.row-fri:hover, tr.row-fri:hover td { background-color: #c5d1e8 !important; }
+tr.row-pl:hover, tr.row-pl:hover td { background-color: #f9d0b8 !important; }
+tr.row-ferie:hover, tr.row-ferie:hover td { background-color: #ccead6 !important; }
+tr.row-sommer:hover, tr.row-sommer:hover td { background-color: #ffe699 !important; }
+
+/* Komprimert kalendervisning (kun stor skjerm) */
+@media (min-width: 1100px) {
+  #tab-kalender.cal-compact-width .table-wrap { width: 100%; max-width: 1480px; margin: 0; max-height: calc(100vh - 280px); overflow-y: auto; overflow-x: auto; }
+  #tab-kalender.cal-compact-width table { width: 100% !important; min-width: 0 !important; }
+  #tab-kalender.cal-compact-width th, #tab-kalender.cal-compact-width td { padding: 2px 5px !important; white-space: nowrap; }
+  #tab-kalender.cal-compact-width td input, #tab-kalender.cal-compact-width td select { padding: 2px 4px !important; font-size: 12px; width: 100%; max-width: none; }
+}
 
 /* ===== TIMELISTE & VIKARKORT ===== */
 .vikar-card { background: var(--white); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
@@ -167,10 +199,16 @@ tr.row-sommer:hover, tr.row-sommer:hover td { background-color: #ffe699 !importa
 .vikar-card-header h3 { margin: 0; font-size: 15px; color: var(--dark-blue); }
 .vikar-card-meta { font-size: 13px; font-weight: 600; }
 .vikar-card table { min-width: 780px; }
+.vikar-card table th, .vikar-card table td { padding: 6px 10px; white-space: nowrap; }
 tr.row-subtotal { background: #eaf1f8; border-top: 2px solid var(--dark-blue); border-bottom: 2px solid var(--dark-blue); font-weight: 700; color: var(--dark-blue); }
 tr.row-subtotal td { padding: 6px 8px; }
+tr.row-subtotal-done, tr.row-subtotal-done td { background-color: #ccead6 !important; color: #14532d; }
+tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b7e1c4 !important; }
 tr.row-new-pending { background: #fff8e1 !important; }
 .badge-new { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; color: #7c4a03; background: #ffecb3; border: 1px solid #f0c954; border-radius: 99px; }
+#tab-oversikt .vikar-card table td:nth-child(9), #tab-ansatttimeliste .vikar-card table td:nth-child(7) { white-space: normal; min-width: 140px; max-width: 320px; }
+#tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 1200px; margin-left: 0; margin-right: auto; }
+@media (max-width: 1320px) { #tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 100%; } }
 
 /* ===== SØYLEDIAGRAM (FRAVÆR) ===== */
 .chart-card { background: var(--white); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; }
@@ -253,19 +291,6 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .ba-day-row.ba-header { font-weight: 600; color: #344054; background: #f2f4f7; border-radius: 4px; }
 .ba-day-row input[type="text"], .ba-day-row select { width: 100%; padding: 4px 6px; }
 
-.btn-mark-ja { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; margin-right: 4px; }
-.btn-mark-ja:hover { background: #ccead6; }
-tr.row-subtotal-done, tr.row-subtotal-done td { background-color: #ccead6 !important; color: #14532d; }
-tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b7e1c4 !important; }
-.btn-sum-here { background: transparent; color: #57606a; border: 1px dashed #c7ccd1; border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; }
-.btn-sum-here:hover { background: #e6f4ea; color: #1a7f37; border-color: #94d3a2; border-style: solid; }
-
-/* ===== LAYOUT & TABELLER ===== */
-.vikar-card table th, .vikar-card table td { padding: 6px 10px; white-space: nowrap; }
-#tab-oversikt .vikar-card table td:nth-child(9), #tab-ansatttimeliste .vikar-card table td:nth-child(7) { white-space: normal; min-width: 140px; max-width: 320px; }
-#tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 1200px; margin-left: 0; margin-right: auto; }
-@media (max-width: 1320px) { #tab-oversikt, #tab-ansatttimeliste, #tab-ukevisning { max-width: 100%; } }
-
 /* ===== DOBBELTBOOKING ===== */
 .vikar-conflict-cell select { color: #b42318; font-weight: 700; border-color: #f04438; background-color: #fef3f2; }
 .vikar-conflict-cell select option { color: #101828; font-weight: 400; background-color: #ffffff; }
@@ -291,8 +316,6 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
 .tp-min-input.tp-partial { background: #fffaeb; color: #b54708; border-color: #fedf89; font-weight: 700; }
 .tp-day-sum { text-align: center; font-size: 11px; font-weight: 600; color: #475467; margin-top: 4px; }
 
-.hidden { display: none !important; }
-
 /* ===== UKEPLAN TRINN (KOMPAKT TIMEPLAN) ===== */
 .trinn-plan-card { background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
 .trinn-plan-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -300,20 +323,18 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
 .trinn-legend { display: flex; gap: 12px; font-size: 12px; font-weight: 600; }
 .tp-legend-larer { color: #1d4ed8; }
 .tp-legend-fag { color: #15803d; }
-
+.tp-legend-absent { color: #b42318; }
+.tp-legend-vikar { color: #c2410c; }
 .trinn-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .trinn-table th { background: #14365d; color: #fff; padding: 6px 8px; text-align: left; border: 1px solid #14365d; font-size: 12px; }
 .trinn-table th:first-child { width: 125px; }
 .trinn-table td { border: 1px solid #d0d5dd; padding: 5px 7px; vertical-align: top; }
 .trinn-period-cell { background: #f8fafc; font-size: 11px; color: #344054; line-height: 1.3; }
-
 .tp-grid-group { display: flex; flex-wrap: wrap; gap: 2px 8px; line-height: 1.35; }
 .tp-group-larer { color: #1e3a8a; font-weight: 600; font-size: 11.5px; }
 .tp-group-fag { color: #166534; font-weight: 500; font-size: 11.5px; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #d0d5dd; }
 .tp-grid-name { white-space: nowrap; }
 .tp-grid-min { font-size: 10px; color: #b54708; font-weight: 700; }
-.tp-legend-absent { color: #b42318; }
-.tp-legend-vikar { color: #c2410c; }
 .tp-grid-absent { color: #b42318; font-weight: 600; }
 .tp-strike { text-decoration: line-through; opacity: 0.85; }
 .tp-grid-vikar { color: #c2410c; font-style: italic; font-weight: 700; }
@@ -321,39 +342,14 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
 .trinn-empty { color: #98a2b3; font-size: 12px; }
 .trinn-week-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .trinn-cell { position: relative; }
-.tp-cell-badge {
-  float: right;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #475467;
-  background: #f2f4f7;
-  border: 1px solid #d0d5dd;
-  border-radius: 4px;
-  padding: 0 4px;
-  margin: 0 0 2px 4px;
-  line-height: 1.4;
-}
+.tp-cell-badge { float: right; font-size: 9.5px; font-weight: 700; color: #475467; background: #f2f4f7; border: 1px solid #d0d5dd; border-radius: 4px; padding: 0 4px; margin: 0 0 2px 4px; line-height: 1.4; }
 
 /* ===== KOLONNEVISNING MODAL ===== */
-.col-vis-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  margin-top: 10px;
-}
-.col-vis-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #344054;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
-}
+.col-vis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+.col-vis-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #344054; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .col-vis-item:hover { background: #f2f4f7; }
 
-/* Skjul kolonner basert på klasse på #kalenderTable (eller table i #tab-kalender) */
+/* Skjul kolonner basert på klasse på #kalenderTable */
 #tab-kalender table.hide-col-2 th:nth-child(2), #tab-kalender table.hide-col-2 td:nth-child(2),
 #tab-kalender table.hide-col-3 th:nth-child(3), #tab-kalender table.hide-col-3 td:nth-child(3),
 #tab-kalender table.hide-col-4 th:nth-child(4), #tab-kalender table.hide-col-4 td:nth-child(4),
@@ -370,101 +366,7 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
 #tab-kalender table.hide-col-15 th:nth-child(15), #tab-kalender table.hide-col-15 td:nth-child(15),
 #tab-kalender table.hide-col-16 th:nth-child(16), #tab-kalender table.hide-col-16 td:nth-child(16),
 #tab-kalender table.hide-col-17 th:nth-child(17), #tab-kalender table.hide-col-17 td:nth-child(17),
-#tab-kalender table.hide-col-18 th:nth-child(18), #tab-kalender table.hide-col-18 td:nth-child(18) {
-  display: none !important;
-}
-
-/* ===== DAGEN I DAG-RUTE I OPPSUMMERINGSLINJEN ===== */
-.summary-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
-
-.summary-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  align-items: center;
-}
-
-.today-absence-box {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-left: auto;
-  padding-left: 16px;
-  border-left: 1px solid #d8e0ea;
-  font-size: 13px;
-}
-
-.today-label {
-  font-weight: 700;
-  color: var(--dark-blue);
-  margin-right: 4px;
-  white-space: nowrap;
-}
-
-.today-item {
-  white-space: nowrap;
-  padding: 2px 8px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 99px;
-}
-
-.today-absent {
-  color: #cf222e;
-  font-weight: 600;
-}
-
-.today-vikar {
-  color: #1a7f37;
-  font-weight: 600;
-}
-
-.today-novikar {
-  color: #9a3412;
-  font-style: italic;
-}
-
-.today-empty {
-  color: #57606a;
-  font-style: italic;
-}
-
-/* ===== KOMPRIMERT KALENDERVISNING (KUN STOR SKJERM) ===== */
-@media (min-width: 1100px) {
-  #tab-kalender.cal-compact-width .table-wrap {
-    max-width: 1480px;
-    margin: 0 auto;
-    max-height: calc(100vh - 280px);
-    overflow-y: auto;
-    overflow-x: auto;
-  }
-
-  #tab-kalender.cal-compact-width table {
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-
-  #tab-kalender.cal-compact-width th,
-  #tab-kalender.cal-compact-width td {
-    padding: 2px 5px !important;
-    white-space: nowrap;
-  }
-
-#tab-kalender.cal-compact-width td input,
-  #tab-kalender.cal-compact-width td select {
-    padding: 2px 4px !important;
-    font-size: 12px;
-    width: 100%;
-    max-width: none;
-  }
-}
+#tab-kalender table.hide-col-18 th:nth-child(18), #tab-kalender table.hide-col-18 td:nth-child(18) { display: none !important; }
 
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
@@ -486,7 +388,6 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   main { padding: 0; }
   .vikar-card { break-inside: avoid; border: 1px solid #999; }
   body > *:not(#printArea) { display: none !important; }
-
   #printArea { display: block !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; font-family: Arial, sans-serif; color: #000; }
   #printArea .table-wrap { overflow: visible !important; width: 100% !important; }
   #printArea h2 { margin: 0 0 4px; font-size: 18px; color: var(--dark-blue); }
@@ -499,8 +400,6 @@ tr.row-subtotal-done:hover, tr.row-subtotal-done:hover td { background-color: #b
   #printArea .print-need td { background: var(--row-need) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .print-done td { background: var(--row-done) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printArea .print-unsure td { background: var(--row-unsure) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-  /* Ukeplan trinn */
   .trinn-print-page { page-break-after: always; width: 100% !important; }
   .trinn-print-page:last-child { page-break-after: auto; }
   .trinn-plan-card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
