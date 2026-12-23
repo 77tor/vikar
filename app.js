@@ -304,28 +304,34 @@ function renderKalender() {
       });
     });
 
+
+
+const isSummerWeek = week.days.every(cal => cal.specialClass === "row-sommer");
     const isPastWeek = lastDate < todayStr;
     const canAutoCollapse = isPastWeek && allDone;
     const isCollapsed = weekOpenOverride.has(weekKey)
       ? !weekOpenOverride.get(weekKey)
       : canAutoCollapse;
 
-// Tell hvor mange kolonner som er synlige (trekk fra 1 for kolonnen med ukenummer)
+    // Tell hvor mange kolonner som er synlige (trekk fra 1 for kolonnen med ukenummer)
     const visibleColCount = document.querySelectorAll("#kalenderTable thead th").length;
     const hiddenColCount = (typeof loadHiddenCols === "function" ? loadHiddenCols() : []).length;
     const dynamicColspan = Math.max(1, visibleColCount - hiddenColCount - 1);
 
     if (isCollapsed) {
       const cTr = document.createElement("tr");
-      cTr.className = "week-collapsed-bar";
+      cTr.className = "week-collapsed-bar" + (isSummerWeek ? " week-sommer" : "");
       cTr.title = "Klikk for å utvide uken";
+      const labelText = isSummerWeek
+        ? `<span style="font-weight:700;">${escapeHtml(week.days[0].specialNote || `Sommerferie uke ${week.uke}`)}</span>`
+        : `${weekEntriesCount} oppdrag · ${fmtNum(weekHours)} t · <span style="font-weight:400;">Ferdig ✓ (klikk for å åpne)</span>`;
+
       cTr.innerHTML = `
         <td class="center">${week.uke}</td>
         <td colspan="${dynamicColspan}">
           <span class="week-toggle-icon">▸</span>
           Uke ${week.uke} (${formatDateNO(firstDate)} – ${formatDateNO(lastDate)})
-          · ${weekEntriesCount} oppdrag · ${fmtNum(weekHours)} t
-          · <span style="font-weight:400;">Ferdig ✓ (klikk for å åpne)</span>
+          · ${labelText}
         </td>
       `;
       cTr.addEventListener("click", () => {
@@ -335,6 +341,8 @@ function renderKalender() {
       tbody.appendChild(cTr);
       return;
     }
+
+
 
     if (canAutoCollapse) {
       const hTr = document.createElement("tr");

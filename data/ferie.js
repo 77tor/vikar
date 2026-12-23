@@ -20,18 +20,36 @@ export const SKOLEFERIER = [
   { dato: "2027-12-29", merknad: "Juleferie" },
   { dato: "2027-12-30", merknad: "Juleferie" },
   { dato: "2027-12-31", merknad: "Juleferie" }
+
+// === 2028 (legg til når skoleruta for 2027/2028 er klar) ===
+  // { dato: "2028-02-21", merknad: "Vinterferie uke 8" },
 ];
 
 // Sommerferie-uker (vises som én samlet gul ukerad i kalenderen)
 export const SOMMERFERIE_UKER = [
-  { uke: 25, merknad: "Sommerferie uke 25" },
-  { uke: 26, merknad: "Sommerferie uke 26" },
-  { uke: 27, merknad: "Sommerferie uke 27" },
-  { uke: 28, merknad: "Sommerferie uke 28" },
-  { uke: 29, merknad: "Sommerferie uke 29" },
-  { uke: 30, merknad: "Sommerferie uke 30" },
-  { uke: 31, merknad: "Sommerferie uke 31" },
-  { uke: 32, merknad: "Sommerferie uke 32" }
+  // === 2026 ===
+  { year: 2026, uke: 25, merknad: "Sommerferie uke 25" },
+  { year: 2026, uke: 26, merknad: "Sommerferie uke 26" },
+  { year: 2026, uke: 27, merknad: "Sommerferie uke 27" },
+  { year: 2026, uke: 28, merknad: "Sommerferie uke 28" },
+  { year: 2026, uke: 29, merknad: "Sommerferie uke 29" },
+  { year: 2026, uke: 30, merknad: "Sommerferie uke 30" },
+  { year: 2026, uke: 31, merknad: "Sommerferie uke 31" },
+  { year: 2026, uke: 32, merknad: "Sommerferie uke 32" },  
+
+// === 2027 ===
+  { year: 2027, uke: 25, merknad: "Sommerferie uke 25" },
+  { year: 2027, uke: 26, merknad: "Sommerferie uke 26" },
+  { year: 2027, uke: 27, merknad: "Sommerferie uke 27" },
+  { year: 2027, uke: 28, merknad: "Sommerferie uke 28" },
+  { year: 2027, uke: 29, merknad: "Sommerferie uke 29" },
+  { year: 2027, uke: 30, merknad: "Sommerferie uke 30" },
+  { year: 2027, uke: 31, merknad: "Sommerferie uke 31" },
+  { year: 2027, uke: 32, merknad: "Sommerferie uke 32" },
+
+  // === 2028 (legg til / juster uker når skoleruta for 2027/2028 er klar) ===
+  // { year: 2028, uke: 25, merknad: "Sommerferie uke 25" },
+  // { year: 2028, uke: 26, merknad: "Sommerferie uke 26" },
 ];
 
 // Beregner 1. påskedag (Meeus/Jones/Butcher) for å få riktige helligdager hvert år

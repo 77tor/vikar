@@ -168,6 +168,8 @@ tr.week-alt:not(.row-done):not(.row-need):not(.row-unsure):not(.row-fri):not(.ro
 tr.week-alt td { background-color: transparent; }
 tr.week-collapsed-bar { background-color: #e6f4ea !important; color: #1a7f37; font-weight: 600; cursor: pointer; border-top: 2px solid #8c9eb5 !important; }
 tr.week-collapsed-bar:hover { background-color: #d4ecd9 !important; }
+tr.week-collapsed-bar.week-sommer { background-color: var(--row-sommer) !important; color: #7c4a03 !important; }
+tr.week-collapsed-bar.week-sommer:hover { background-color: #ffe699 !important; }
 tr.week-collapsed-bar td { padding: 6px 10px; }
 .week-toggle-icon { display: inline-block; width: 16px; font-weight: 700; }
 .is-today { border-left: 4px solid var(--accent-blue) !important; }

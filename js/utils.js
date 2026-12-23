@@ -191,7 +191,11 @@ export function buildCalendarRows(year) {
   const friMap = Object.fromEntries(fridager.map(x => [x.dato, x.merknad]));
   const plMap = Object.fromEntries(PLANLEGGINGSDAGER.map(x => [x.dato, x.merknad]));
   const ferieMap = Object.fromEntries(SKOLEFERIER.map(x => [x.dato, x.merknad]));
-  const sommerMap = Object.fromEntries(SOMMERFERIE_UKER.map(x => [x.uke, x.merknad]));
+  const sommerMap = Object.fromEntries(
+    SOMMERFERIE_UKER
+      .filter(x => !x.year || x.year === year)
+      .map(x => [x.uke, x.merknad])
+  );
 
   const rows = [];
   const d = new Date(year, 0, 1);
