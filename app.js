@@ -488,6 +488,15 @@ list.forEach((entry, eIdx) => {
           <td><input type="text" class="f-notat" value="${escapeHtml(entry.notat || cal.specialNote || "")}" /></td>
         `;
 
+// 👇 LEGG DENNE INN HER:
+        if (entry && entry.timeplan === "Ja") {
+          tr.classList.add("row-locked");
+          tr.querySelectorAll("input, select, button.btn-del").forEach(el => {
+            el.disabled = true;
+            el.title = "Låst (ført i Timeplan). Sett 'Lagt inn i Timeplan' til 'Nei' i timelisten for å redigere.";
+          });
+        }
+
         const ensureEntry = () => {
           if (entry.isEmpty) {
             const newE = {
@@ -718,15 +727,24 @@ function renderWeekView() {
     }
   });
 
-  const calRows = buildCalendarRows(currentYear);
-  const weeks = [];
-  calRows.forEach(cal => {
-    const last = weeks[weeks.length - 1];
-    if (last && last.uke === cal.uke) last.days.push(cal);
-    else weeks.push({ uke: cal.uke, days: [cal] });
-  });
+  const getWeeksForYear = (year) => {
+    const calRows = buildCalendarRows(year);
+    const arr = [];
+    calRows.forEach(cal => {
+      const last = arr[arr.length - 1];
+      if (last && last.uke === cal.uke) last.days.push(cal);
+      else arr.push({ uke: cal.uke, days: [cal] });
+    });
+    return arr;
+  };
 
+  const weeks = getWeeksForYear(currentYear);
   if (weeks.length === 0) return;
+
+  // Håndter bakover-hopp fra uke 1 i nytt år til siste uke i forrige år
+  if (selectedWeekView === "__LAST__") {
+    selectedWeekView = weeks[weeks.length - 1].uke;
+  }
 
   const todayISO = toISO(new Date());
   if (selectedWeekView === null || !weeks.some(w => w.uke === selectedWeekView)) {
@@ -746,13 +764,46 @@ function renderWeekView() {
       selectedWeekView = Number(select.value);
       renderWeekView();
     });
-    btnPrev.addEventListener("click", () => {
-      const idx = weeks.findIndex(w => w.uke === selectedWeekView);
-      if (idx > 0) { selectedWeekView = weeks[idx - 1].uke; renderWeekView(); }
+
+btnPrev.addEventListener("click", () => {
+      const currentWeeks = getWeeksForYear(currentYear);
+      const idx = currentWeeks.findIndex(w => w.uke === selectedWeekView);
+      if (idx > 0) {
+        selectedWeekView = currentWeeks[idx - 1].uke;
+        renderWeekView();
+      } else {
+        // Stopp på første uke i 2026
+        if (currentYear <= 2026) return;
+
+        currentYear--;
+        selectedWeekView = "__LAST__";
+        const yearSel = document.getElementById("yearSelect");
+        if (yearSel) {
+          yearSel.value = currentYear;
+          yearSel.dispatchEvent(new Event("change"));
+        } else {
+          renderAll();
+        }
+      }
     });
+
     btnNext.addEventListener("click", () => {
-      const idx = weeks.findIndex(w => w.uke === selectedWeekView);
-      if (idx < weeks.length - 1) { selectedWeekView = weeks[idx + 1].uke; renderWeekView(); }
+      const currentWeeks = getWeeksForYear(currentYear);
+      const idx = currentWeeks.findIndex(w => w.uke === selectedWeekView);
+      if (idx < currentWeeks.length - 1) {
+        selectedWeekView = currentWeeks[idx + 1].uke;
+        renderWeekView();
+      } else {
+        currentYear++;
+        selectedWeekView = 1;
+        const yearSel = document.getElementById("yearSelect");
+        if (yearSel) {
+          yearSel.value = currentYear;
+          yearSel.dispatchEvent(new Event("change"));
+        } else {
+          renderAll();
+        }
+      }
     });
   }
 
@@ -999,9 +1050,9 @@ function renderOversikt() {
   const vikarTabsEl = document.getElementById("vikarTabs");
   vikarTabsEl.innerHTML = "";
 
-if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && selectedVikarTab !== "__PENDING__" && !vikarer.some(v => v.navn === selectedVikarTab))) {
-  selectedVikarTab = vikarer.length > 0 ? vikarer[0].navn : "__ALL__";
-}
+  if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && selectedVikarTab !== "__PENDING__" && !vikarer.some(v => v.navn === selectedVikarTab))) {
+    selectedVikarTab = vikarer.length > 0 ? vikarer[0].navn : "__ALL__";
+  }
 
   const sortedVikarer = [...vikarer].sort((a, b) => (a.navn || "").localeCompare(b.navn || "", "nb"));
   sortedVikarer.forEach(v => {
@@ -1027,19 +1078,20 @@ if (!selectedVikarTab || (selectedVikarTab !== "__ALL__" && selectedVikarTab !==
     renderOversikt();
   });
   vikarTabsEl.appendChild(allBtn);
-const pendingBtn = document.createElement("button");
-pendingBtn.className = "sub-tab" + (selectedVikarTab === "__PENDING__" ? " active" : "");
-pendingBtn.textContent = "Alle vikarer med timer";
-pendingBtn.addEventListener("click", () => {
-  selectedVikarTab = "__PENDING__";
-  renderOversikt();
-});
-vikarTabsEl.appendChild(pendingBtn);
+
+  const pendingBtn = document.createElement("button");
+  pendingBtn.className = "sub-tab" + (selectedVikarTab === "__PENDING__" ? " active" : "");
+  pendingBtn.textContent = "Alle vikarer med timer";
+  pendingBtn.addEventListener("click", () => {
+    selectedVikarTab = "__PENDING__";
+    renderOversikt();
+  });
+  vikarTabsEl.appendChild(pendingBtn);
 
   const container = document.getElementById("oversiktVikarerContainer");
   container.innerHTML = "";
 
-const totalVikarPending = entries.filter(
+  const totalVikarPending = entries.filter(
     e => e.vikar && vikarer.some(v => v.navn === e.vikar) && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt"
   ).length;
   const vikarBadge = document.getElementById("vikarPendingBadge");
@@ -1048,13 +1100,13 @@ const totalVikarPending = entries.filter(
     vikarBadge.classList.toggle("hidden", totalVikarPending === 0);
   }
 
-const vikarerToShow = selectedVikarTab === "__ALL__"
-  ? sortedVikarer
-  : selectedVikarTab === "__PENDING__"
-    ? sortedVikarer.filter(v =>
-        entries.some(e => e.vikar === v.navn && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt")
-      )
-    : vikarer.filter(v => v.navn === selectedVikarTab);
+  const vikarerToShow = selectedVikarTab === "__ALL__"
+    ? sortedVikarer
+    : selectedVikarTab === "__PENDING__"
+      ? sortedVikarer.filter(v =>
+          entries.some(e => e.vikar === v.navn && e.timeplan !== "Ja" && e.timeplan !== "Ikke aktuelt")
+        )
+      : vikarer.filter(v => v.navn === selectedVikarTab);
 
   vikarerToShow.forEach(v => {
     const allList = entries.filter(e => e.vikar === v.navn);
@@ -1093,6 +1145,7 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
         <table>
           <thead>
             <tr>
+              <th style="width: 34px;"></th>
               <th>Dato</th>
               <th>Fra kl</th>
               <th>Til kl</th>
@@ -1113,7 +1166,7 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
 
     const tbody = card.querySelector("tbody");
 
-    const appendEntryRow = (entry, isNewAfterBatch) => {
+const appendEntryRow = (entry, isNewAfterBatch) => {
       const { net } = calcHours(entry);
       const kode = entry.lonnskode || entry.stilling || "";
       const isOvertid = isOvertidStilling(kode);
@@ -1121,15 +1174,22 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
         ? `<span style="color:#b42318; font-weight:700;">${escapeHtml(kode)}</span>`
         : escapeHtml(kode);
 
+      const isLocked = entry.timeplan === "Ja";
+
       const tr = document.createElement("tr");
       if (isNewAfterBatch) tr.className = "row-new-pending";
       else if (entry.timeplan === "Ja" || entry.timeplan === "Ikke aktuelt") tr.className = "row-done";
+
+      const editBtnHtml = isLocked
+        ? `<span title="Låst fordi den er ført i Timeplan. Sett 'Lagt inn i Timeplan' til Nei for å redigere." style="opacity:0.45; cursor:not-allowed;">🔒</span>`
+        : `<button type="button" class="btn-icon btn-edit-tl" title="Rediger timer / oppdrag">✎</button>`;
 
       const periodeCell = entry.batch
         ? `P${entry.batch}`
         : `<button class="btn-sum-here" title="Summer alle usummerte rader opp til og med ${formatDateNO(entry.dato)} som P${maxBatch + 1}">Σ Hit</button>`;
 
       tr.innerHTML = `
+        <td class="center">${editBtnHtml}</td>
         <td class="center" style="white-space:nowrap">
           ${formatDateNO(entry.dato)}${isNewAfterBatch ? '<span class="badge-new">Ny</span>' : ""}
         </td>
@@ -1144,6 +1204,15 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
         <td>${buildSelect(["Ja", "Nei", "Ikke aktuelt"], entry.timeplan || "", "timeplan")}</td>
         <td class="center">${periodeCell}</td>
       `;
+
+      const editBtn = tr.querySelector(".btn-edit-tl");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => {
+          if (typeof openEntryEditModal === "function") {
+            openEntryEditModal(getState, entry.id);
+          }
+        });
+      }
 
       tr.querySelector('[data-field="timeplan"]').addEventListener("change", (ev) => {
         entry.timeplan = ev.target.value;
@@ -1185,7 +1254,7 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
       subTr.style.cursor = "pointer";
       subTr.title = isCollapsed ? "Klikk for å vise oppdragene" : "Klikk for å minimere oppdragene";
       subTr.innerHTML = `
-        <td colspan="4">
+        <td colspan="5">
           <span class="week-toggle-icon">${isCollapsed ? "▸" : "▾"}</span>
           Del-sum P${bNum} (${formatDateNO(bList[0].dato)} – ${formatDateNO(bList[bList.length - 1].dato)}, ${bList.length} oppdrag)
         </td>
@@ -1243,7 +1312,7 @@ const vikarerToShow = selectedVikarTab === "__ALL__"
       const actionTr = document.createElement("tr");
       actionTr.style.background = "#f8f9fb";
       actionTr.innerHTML = `
-        <td colspan="4" style="font-weight:600; color:#57606a;">
+        <td colspan="5" style="font-weight:600; color:#57606a;">
           ${batchNums.length > 0 ? "Nye / etterregistrerte oppdrag:" : "Ikke summert ennå:"} ${unbatched.length} oppdrag
         </td>
         <td class="num" style="font-weight:700;">${fmtNum(unbatchedHours)}</td>

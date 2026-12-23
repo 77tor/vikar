@@ -207,6 +207,11 @@ export function openEntryEditModal(getState, entryId, newEntryDraft = null) {
   const entry = isNew ? newEntryDraft : entries.find(x => x.id === entryId);
   if (!modal || !entry) return;
 
+  if (!isNew && entry.timeplan === "Ja") {
+    alert("Dette oppdraget er låst fordi det er merket som 'Ja' i Timeplan.\n\nEndre 'Lagt inn i Timeplan' til 'Nei' for å redigere timene.");
+    return;
+  }
+
   editingEntryId = isNew ? null : entryId;
   pendingNewEntry = isNew ? newEntryDraft : null;
 

@@ -196,6 +196,17 @@ tr.row-sommer:hover, tr.row-sommer:hover td { background-color: #ffe699 !importa
   #tab-kalender.cal-compact-width td input, #tab-kalender.cal-compact-width td select { padding: 2px 4px !important; font-size: 12px; width: 100%; max-width: none; }
 }
 
+@media print {
+  .btn-edit-tl { display: none !important; }
+}
+
+tr.row-locked input:disabled,
+tr.row-locked select:disabled,
+tr.row-locked button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* ===== TIMELISTE & VIKARKORT ===== */
 .vikar-card { background: var(--white); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
 .vikar-card-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #eaf1f8; border-bottom: 1px solid var(--border); }
