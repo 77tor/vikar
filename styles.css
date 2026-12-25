@@ -163,8 +163,25 @@ tr.row-sommer { background: var(--row-sommer); font-weight: 600; }
 tr.day-start td { border-top: 1px solid #b6c2cf; }
 tr.same-day-sub td { border-top: 1px dashed rgba(0, 0, 0, 0.12) !important; }
 tr.same-day-sub td.col-repeat { color: rgba(0, 0, 0, 0.30); }
-tr.week-start td { border-top: 2px solid #8c9eb5 !important; }
-tr.week-alt:not(.row-done):not(.row-need):not(.row-unsure):not(.row-fri):not(.row-pl):not(.row-ferie):not(.row-sommer) { background-color: #f8fafc; }
+/* Tydeligere skillelinje mellom hver uke */
+tr.week-start td {
+  border-top: 3px solid #1e3a8a !important;
+}
+
+/* Gjør ukenummeret tydeligere på første rad i hver uke (kolonne 2 = Uke) */
+tr.week-start td:nth-child(2) {
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+/* Gi annenhver uke en litt tydeligere bakgrunn på vanlige (tomme) rader */
+tr.week-alt:not(.row-done):not(.row-need):not(.row-unsure):not(.row-fri):not(.row-pl):not(.row-ferie):not(.row-sommer) {
+  background-color: #eef2f6;
+}
+/* Ton ned gjentatte ukenummer i samme uke, så kun starten av uka "popper" */
+tr.day-start:not(.week-start) td:nth-child(2) {
+  color: rgba(0, 0, 0, 0.35);
+}
 tr.week-alt td { background-color: transparent; }
 tr.week-collapsed-bar { background-color: #e6f4ea !important; color: #1a7f37; font-weight: 600; cursor: pointer; border-top: 2px solid #8c9eb5 !important; }
 tr.week-collapsed-bar:hover { background-color: #d4ecd9 !important; }
