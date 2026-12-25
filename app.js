@@ -2528,6 +2528,18 @@ initEntryEditModal(getState, {
 });
 document.getElementById("btnJumpToday")?.addEventListener("click", jumpToToday);
 
+// Skjul / vis oppsummering og filter over tabellen på mobil
+const btnToggleCalHeader = document.getElementById("btnToggleCalHeader");
+const tabKalender = document.getElementById("tab-kalender");
+if (btnToggleCalHeader && tabKalender) {
+  btnToggleCalHeader.addEventListener("click", () => {
+    const collapsed = tabKalender.classList.toggle("header-collapsed");
+    btnToggleCalHeader.textContent = collapsed
+      ? "▸ Vis oppsummering & filter"
+      : "▾ Skjul oppsummering & filter";
+  });
+}
+
 initVikarTimeModal();
 initStorage(loadData);
 initColumnVisibilityModal();
