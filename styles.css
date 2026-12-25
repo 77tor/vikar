@@ -404,6 +404,9 @@ tr.row-new-pending { background: #fff8e1 !important; }
 .aarsak-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: var(--white); border: 1px solid #cbd5e1; border-radius: 99px; color: var(--dark-blue); }
 .aarsak-pill-hrs { color: #57606a; font-variant-numeric: tabular-nums; }
 
+/* Skjul mobil-knappen på desktop */
+.mobile-cal-toggle { display: none; }
+
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
   main { padding: 4px 6px; }
@@ -419,12 +422,6 @@ tr.row-new-pending { background: #fff8e1 !important; }
   #calFilterSearch { grid-column: 1 / -1; }
   .ba-day-row { grid-template-columns: 1fr 1fr; }
   .ba-day-row.ba-header { display: none; }
-}
-/* Skjul knappen på desktop */
-.mobile-cal-toggle { display: none; }
-
-/* ===== MOBIL ===== */
-@media (max-width: 640px) {
   .mobile-cal-toggle { display: block; width: 100%; padding: 5px 8px; margin-bottom: 4px; font-size: 12px; font-weight: 600; text-align: center; background: #eef2f6; border: 1px solid #cbd5e1; color: #1e3a8a; border-radius: 6px; }
   #tab-kalender.header-collapsed .summary-bar, #tab-kalender.header-collapsed .filter-bar, #tab-kalender.header-collapsed .legend-bar { display: none !important; }
 }
