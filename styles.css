@@ -406,11 +406,15 @@ tr.row-new-pending { background: #fff8e1 !important; }
 
 /* ===== MOBIL ===== */
 @media (max-width: 640px) {
-  main { padding: 10px; }
+  main { padding: 8px; }
   .badge { display: none; }
-  .tabs { padding: 6px 10px 0; overflow-x: auto; }
-  .tab { padding: 8px 12px; white-space: nowrap; }
-  .summary-bar { flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+  .tabs { padding: 6px 8px 0; overflow-x: auto; }
+  .tab { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+  .summary-bar { padding: 6px 10px !important; gap: 4px 10px !important; font-size: 12px !important; display: flex; flex-wrap: wrap; align-items: center; }
+  .legend, .status-legend { display: none !important; }
+  .toolbar, .filters, .filter-bar { padding: 6px 8px !important; gap: 6px !important; flex-wrap: wrap; }
+  .toolbar button, .toolbar select, .toolbar input, .filters button, .filters select, .filters input, .filter-bar button, .filter-bar select, .filter-bar input { padding: 4px 8px !important; font-size: 12px !important; min-height: 30px !important; }
+  .toolbar input[type="search"], .toolbar input[type="text"], .filter-bar input[type="search"], .filter-bar input[type="text"] { flex: 1 1 140px !important; min-width: 120px !important; }
   .ba-day-row { grid-template-columns: 1fr 1fr; }
   .ba-day-row.ba-header { display: none; }
 }
