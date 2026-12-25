@@ -424,6 +424,8 @@ tr.row-new-pending { background: #fff8e1 !important; }
   .ba-day-row.ba-header { display: none; }
   .mobile-cal-toggle { display: block; width: 100%; padding: 5px 8px; margin-bottom: 4px; font-size: 12px; font-weight: 600; text-align: center; background: #eef2f6; border: 1px solid #cbd5e1; color: #1e3a8a; border-radius: 6px; }
   #tab-kalender.header-collapsed .summary-bar, #tab-kalender.header-collapsed .filter-bar, #tab-kalender.header-collapsed .legend-bar { display: none !important; }
+  #tab-kalender .table-wrap { max-height: calc(100vh - 250px) !important; height: auto !important; }
+  #tab-kalender.header-collapsed .table-wrap { max-height: calc(100dvh - 135px) !important; height: calc(100dvh - 135px) !important; }
 }
 
 /* ===== UTSKRIFT (ALT SAMLET) ===== */
